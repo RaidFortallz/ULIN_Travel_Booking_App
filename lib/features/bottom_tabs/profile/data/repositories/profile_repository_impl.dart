@@ -1,6 +1,6 @@
 import 'package:ulin/features/auth/domain/entities/app_user.dart';
-import 'package:ulin/features/profile/data/datasources/profile_remote_data_source.dart';
-import 'package:ulin/features/profile/domain/repositories/profile_repository.dart';
+import 'package:ulin/features/bottom_tabs/profile/data/datasources/profile_remote_data_source.dart';
+import 'package:ulin/features/bottom_tabs/profile/domain/repositories/profile_repository.dart';
 
 class ProfileRepositoryImpl implements ProfileRepository {
   final ProfileRemoteDataSource _remote;

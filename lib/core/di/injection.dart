@@ -12,10 +12,10 @@ import 'package:ulin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:ulin/features/auth/presentation/cubit/email_verification_cubit.dart';
 import 'package:ulin/features/auth/presentation/cubit/password_reset_cubit.dart';
 import 'package:ulin/features/auth/presentation/cubit/register_cubit.dart';
-import 'package:ulin/features/profile/data/datasources/profile_remote_data_source.dart';
-import 'package:ulin/features/profile/data/repositories/profile_repository_impl.dart';
-import 'package:ulin/features/profile/domain/repositories/profile_repository.dart';
-import 'package:ulin/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:ulin/features/bottom_tabs/profile/data/datasources/profile_remote_data_source.dart';
+import 'package:ulin/features/bottom_tabs/profile/data/repositories/profile_repository_impl.dart';
+import 'package:ulin/features/bottom_tabs/profile/domain/repositories/profile_repository.dart';
+import 'package:ulin/features/bottom_tabs/profile/presentation/cubit/profile_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
 

@@ -1,6 +1,6 @@
 import 'package:ulin/core/state/request_cubit.dart';
 import 'package:ulin/features/auth/domain/entities/app_user.dart';
-import 'package:ulin/features/profile/domain/repositories/profile_repository.dart';
+import 'package:ulin/features/bottom_tabs/profile/domain/repositories/profile_repository.dart';
 
 class ProfileCubit extends RequestCubit<AppUser> {
   final ProfileRepository _repository;

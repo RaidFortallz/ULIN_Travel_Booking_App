@@ -56,6 +56,8 @@ dependencies:
   google_sign_in: ^7.2.0
   image_picker: ^1.2.4
   awesome_snackbar_content: ^0.1.8
+  lottie: ^3.8.2
+  smooth_sheets: ^1.4.0
 
 dev_dependencies:
   flutter_test:

@@ -27,6 +27,7 @@ class HomeHeader extends StatelessWidget {
               ? ClipOval(
                   child: CachedNetworkImage(
                     imageUrl: avatarUrl,
+                    httpHeaders: const {'ngrok-skip-browser-warning': 'true'},
                     fit: BoxFit.cover,
                   ),
                 )
@@ -35,7 +36,14 @@ class HomeHeader extends StatelessWidget {
 
         SizedBox(width: 10),
 
-        Expanded(child: TextCustom("Hi, ${user?.displayName ?? ''}", fontSize: 18, maxLines: 1, overflow: TextOverflow.ellipsis,)),
+        Expanded(
+          child: TextCustom(
+            "Hi, ${user?.displayName ?? ''}",
+            fontSize: 18,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
 
         SizedBox(width: 10),
 

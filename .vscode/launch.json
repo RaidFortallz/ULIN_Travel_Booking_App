@@ -1,0 +1,14 @@
+
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ulin (ngrok)",
+      "request": "launch",
+      "type": "dart",
+      "args": [
+        "--dart-define=API_BASE_URL=https://april-armless-coastal.ngrok-free.dev/api"
+      ]
+    }
+  ]
+}

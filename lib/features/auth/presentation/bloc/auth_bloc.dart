@@ -130,7 +130,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
     final minimumSplash = Future<void>.delayed(
-      const Duration(milliseconds: 1500),
+      const Duration(milliseconds: 6000),
     );
 
     try {

@@ -7,9 +7,10 @@ import 'package:ulin/features/auth/presentation/pages/login_page.dart';
 import 'package:ulin/features/auth/presentation/pages/onboarding.dart';
 import 'package:ulin/features/auth/presentation/pages/register_page.dart';
 import 'package:ulin/features/auth/presentation/pages/reset_password_page.dart';
+import 'package:ulin/features/explore/destination/presentation/pages/destination_detail_page.dart';
 import 'package:ulin/features/main/pages/main_page.dart';
-import 'package:ulin/features/profile/presentation/pages/profile_setup_step1_page.dart';
-import 'package:ulin/features/profile/presentation/pages/profile_setup_step2_page.dart';
+import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step1_page.dart';
+import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step2_page.dart';
 import 'package:ulin/features/splash/splashscreen.dart';
 
 class RoutesApp {
@@ -116,6 +117,11 @@ class RoutesApp {
           path: '/home',
           name: 'home',
           builder: (context, state) => const MainPage(),
+        ),
+        GoRoute(
+          path: '/destination/:id',
+          name: 'destination-detail',
+          builder: (context, state) =>  DestinationDetailPage(id: state.pathParameters['id']!),
         ),
       ],
     );

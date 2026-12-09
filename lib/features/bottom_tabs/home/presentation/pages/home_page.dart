@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
-import 'package:ulin/features/home/presentation/widgets/booking_card.dart';
-import 'package:ulin/features/home/presentation/widgets/booking_menu.dart';
-import 'package:ulin/features/home/presentation/widgets/home_header.dart';
-import 'package:ulin/features/home/presentation/widgets/home_search_field.dart';
-import 'package:ulin/features/home/presentation/widgets/hotel_recommendations.dart';
-import 'package:ulin/features/home/presentation/widgets/popular_destinations.dart';
+import 'package:ulin/features/bottom_tabs/home/presentation/widgets/booking_card.dart';
+import 'package:ulin/features/bottom_tabs/home/presentation/widgets/booking_menu.dart';
+import 'package:ulin/features/bottom_tabs/home/presentation/widgets/home_header.dart';
+import 'package:ulin/features/bottom_tabs/home/presentation/widgets/home_search_field.dart';
+import 'package:ulin/features/bottom_tabs/home/presentation/widgets/hotel_recommendations.dart';
+import 'package:ulin/features/bottom_tabs/home/presentation/widgets/popular_destinations.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});

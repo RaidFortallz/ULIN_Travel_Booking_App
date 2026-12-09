@@ -13,7 +13,7 @@ import 'package:ulin/core/di/injection.dart';
 import 'package:ulin/core/state/request_cubit.dart';
 import 'package:ulin/features/auth/domain/entities/app_user.dart';
 import 'package:ulin/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:ulin/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:ulin/features/bottom_tabs/profile/presentation/cubit/profile_cubit.dart';
 
 class ProfileSetupStep1Page extends StatefulWidget {
   const ProfileSetupStep1Page({super.key});
