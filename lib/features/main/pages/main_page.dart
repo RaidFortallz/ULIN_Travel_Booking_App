@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:persistent_bottom_nav_bar_v2/persistent_bottom_nav_bar_v2.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
+import 'package:ulin/core/di/injection.dart';
 import 'package:ulin/features/bottom_tabs/chat/presentation/chat_page.dart';
 import 'package:ulin/features/bottom_tabs/home/presentation/pages/home_page.dart';
 import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step1_page.dart';
@@ -70,6 +71,7 @@ class MainPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PersistentTabView(
+      controller: getIt<PersistentTabController>(),
       tabs: _tabs(),
       navBarBuilder: (navBarConfig) => Style8BottomNavBar(
         navBarConfig: navBarConfig,

@@ -16,6 +16,9 @@ import 'package:ulin/features/bottom_tabs/profile/data/datasources/profile_remot
 import 'package:ulin/features/bottom_tabs/profile/data/repositories/profile_repository_impl.dart';
 import 'package:ulin/features/bottom_tabs/profile/domain/repositories/profile_repository.dart';
 import 'package:ulin/features/bottom_tabs/profile/presentation/cubit/profile_cubit.dart';
+import 'package:persistent_bottom_nav_bar_v2/persistent_bottom_nav_bar_v2.dart'
+    show PersistentTabController;
+import 'package:ulin/features/explore/destination/presentation/cubit/saved_destinations_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
 
@@ -53,4 +56,12 @@ Future<void> setupDependencies() async {
   );
   getIt.registerFactory<PasswordResetCubit>(() => PasswordResetCubit(getIt()));
   getIt.registerFactory<ProfileCubit>(() => ProfileCubit(getIt()));
+
+  getIt.registerLazySingleton<PersistentTabController>(
+    () => PersistentTabController(initialIndex: 0),
+  );
+
+  getIt.registerLazySingleton<SavedDestinationsCubit>(
+  () => SavedDestinationsCubit(),
+);
 }
