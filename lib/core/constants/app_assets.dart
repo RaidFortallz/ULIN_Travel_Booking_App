@@ -1,0 +1,1 @@
+const String kFallbackDestinationImage = 'assets/images/places/gunung.jpeg';

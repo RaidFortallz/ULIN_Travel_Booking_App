@@ -1,10 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
 import 'package:ulin/core/constants/custom_widgets/text_custom.dart';
-import 'package:ulin/features/explore/destination/data/sample_destinations.dart';
 import 'package:ulin/features/explore/destination/domain/entities/destination.dart';
+import 'package:ulin/features/explore/destination/presentation/widgets/destination_image.dart';
 
 class DestinationCard extends StatelessWidget {
   final Destination destination;
@@ -20,19 +19,6 @@ class DestinationCard extends StatelessWidget {
     this.height,
   });
 
-  Widget _image() {
-    if (destination.hasNetworkImage) {
-      return CachedNetworkImage(
-        imageUrl: destination.image,
-        httpHeaders: const {'ngrok-skip-browser-warning': 'true'},
-        fit: BoxFit.cover,
-        errorWidget: (context, url, error) =>
-            Image.asset(kFallbackDestinationImage, fit: BoxFit.cover),
-      );
-    }
-
-    return Image.asset(destination.image, fit: BoxFit.cover);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +34,7 @@ class DestinationCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _image(),
+             DestinationImage(source: destination.image),
 
               Positioned(
                 top: 12,
@@ -95,7 +81,7 @@ class DestinationCard extends StatelessWidget {
                           SizedBox(width: 2),
                           Expanded(
                             child: TextCustom(
-                              destination.location,
+                              destination.province,
                               fontSize: 11.sp,
                               color: WarnaApp.wrWhite,
                               maxLines: 1,

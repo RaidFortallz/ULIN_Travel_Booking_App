@@ -1,5 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:ulin/core/router/go_router_refresh_stream.dart';
+import 'package:ulin/features/admin/presentation/pages/add_destination_page.dart';
+import 'package:ulin/features/admin/presentation/pages/admin_dashboard_page.dart';
 import 'package:ulin/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:ulin/features/auth/presentation/pages/email_verification_page.dart';
 import 'package:ulin/features/auth/presentation/pages/forgot_password_page.dart';
@@ -8,6 +10,7 @@ import 'package:ulin/features/auth/presentation/pages/onboarding.dart';
 import 'package:ulin/features/auth/presentation/pages/register_page.dart';
 import 'package:ulin/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:ulin/features/explore/destination/presentation/pages/destination_detail_page.dart';
+import 'package:ulin/features/explore/destination/presentation/pages/places_page.dart';
 import 'package:ulin/features/main/pages/main_page.dart';
 import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step1_page.dart';
 import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step2_page.dart';
@@ -50,6 +53,10 @@ class RoutesApp {
 
         final user = auth.user!;
 
+        if (user.isAdmin) {
+          return location.startsWith('/admin') ? null : '/admin';
+        }
+
         if (!user.profileCompleted) {
           return location == '/profile1' ? null : '/profile1';
         }
@@ -61,6 +68,8 @@ class RoutesApp {
         if (location == '/' || location == '/emailverification' || isPublic) {
           return '/home';
         }
+
+        if (location.startsWith('/admin')) return '/home';
 
         return null;
       },
@@ -121,9 +130,25 @@ class RoutesApp {
         GoRoute(
           path: '/destination/:id',
           name: 'destination-detail',
-          builder: (context, state) =>  DestinationDetailPage(id: state.pathParameters['id']!),
+          builder: (context, state) =>
+              DestinationDetailPage(id: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: '/places',
+          name: 'places',
+          builder: (context, state) => const PlacesPage(),
+        ),
+        GoRoute(
+          path: '/admin',
+          name: 'admin',
+          builder: (context, state) => const AdminDashboardPage(),
+        ),
+        GoRoute(
+          path: '/admin/destinations/new',
+          name: 'admin-destination-new',
+          builder: (context, state) => const AddDestinationPage(),
         ),
       ],
-    );
+    ); 
   }
 }

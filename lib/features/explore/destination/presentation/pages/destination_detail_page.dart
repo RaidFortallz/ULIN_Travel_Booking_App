@@ -1,28 +1,21 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'dart:math' as math;
+
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
+import 'package:ulin/core/constants/custom_widgets/error_retry.dart';
 import 'package:ulin/core/constants/custom_widgets/text_custom.dart';
 import 'package:ulin/core/di/injection.dart';
-import 'package:ulin/features/explore/destination/data/sample_destinations.dart';
+import 'package:ulin/core/state/request_cubit.dart';
+import 'package:ulin/core/utils/formatters.dart';
 import 'package:ulin/features/explore/destination/domain/entities/destination.dart';
+import 'package:ulin/features/explore/destination/domain/entities/destination_detail.dart';
+import 'package:ulin/features/explore/destination/presentation/cubit/destination_detail_cubit.dart';
 import 'package:ulin/features/explore/destination/presentation/cubit/saved_destinations_cubit.dart';
-
-const String _description =
-    "Each of the 26 houses is a suite with separate living and bedrooms, as well as personal butler, private pool and ocean views. In every house guests can enjoy free wifi, complimentary water, tea, coffee and soft drinks, bottle of champagne on arrival.";
-
-const List<String> _photos = [
-  "assets/images/places/gunung.jpeg",
-  "assets/images/places/gunung.jpeg",
-  "assets/images/places/gunung.jpeg",
-  "assets/images/places/gunung.jpeg",
-  "assets/images/places/gunung.jpeg",
-  "assets/images/places/gunung.jpeg",
-];
+import 'package:ulin/features/explore/destination/presentation/widgets/destination_image.dart';
 
 class DestinationDetailPage extends StatefulWidget {
   final String id;
@@ -34,7 +27,20 @@ class DestinationDetailPage extends StatefulWidget {
 }
 
 class _DestinationDetailPageState extends State<DestinationDetailPage> {
+  final DestinationDetailCubit _cubit = getIt<DestinationDetailCubit>();
   final SavedDestinationsCubit _saved = getIt<SavedDestinationsCubit>();
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit.load(widget.id);
+  }
+
+  @override
+  void dispose() {
+    _cubit.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,176 +54,222 @@ class _DestinationDetailPageState extends State<DestinationDetailPage> {
         ),
         title: TextCustom("Details", fontSize: 18),
       ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 3, 16, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                height: 290.h,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: BorderRadiusGeometry.circular(30),
-                        child: Image.asset(
-                          "assets/images/places/gunung.jpeg",
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 14,
-                      right: 14,
-                      child:
-                          BlocBuilder<
-                            SavedDestinationsCubit,
-                            List<Destination>
-                          >(
-                            bloc: _saved,
-                            builder: (context, saved) => _LoveButton(
-                              isSaved: saved.any(
-                                (d) => d.id == kSampleDestination.id,
-                              ),
-                              onTap: () => _saved.toggle(kSampleDestination),
-                            ),
-                          ),
-                    ),
-                  ],
-                ),
-              ),
+      body: BlocBuilder<DestinationDetailCubit, RequestState<DestinationDetail>>(
+        bloc: _cubit,
+        builder: (context, state) {
+          final detail = state.data;
 
-              SizedBox(height: 18),
+          if (state.status == RequestStatus.failure) {
+            return ErrorRetry(
+              message: state.message ?? 'Failed to load this destination.',
+              onRetry: () => _cubit.load(widget.id),
+            );
+          }
 
-              Row(
+          if (detail == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          return _buildContent(detail);
+        },
+      ),
+    );
+  }
+
+  Widget _buildContent(DestinationDetail detail) {
+    final facilities = detail.facilities.take(2).toList();
+    final photos = detail.photos.isEmpty ? [detail.image] : detail.photos;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 3, 16, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: 290.h,
+              child: Stack(
                 children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: _IconLabel(
-                        icon: Icons.wifi_rounded,
-                        iconSize: 20,
-                        iconColor: WarnaApp.wrBlack,
-                        label: "Free Wifi",
-                        fontSize: 12,
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(30),
+                      child: DestinationImage(source: detail.image),
+                    ),
+                  ),
+                  Positioned(
+                    top: 14,
+                    right: 14,
+                    child: BlocBuilder<SavedDestinationsCubit, List<Destination>>(
+                      bloc: _saved,
+                      builder: (context, saved) => _LoveButton(
+                        isSaved: saved.any((d) => d.id == detail.id),
+                        onTap: () => _saved.toggle(detail.toSummary()),
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
 
+            SizedBox(height: 18),
+
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: facilities.isNotEmpty
+                        ? _IconLabel(
+                            icon: _facilityIcon(facilities[0]),
+                            iconSize: 20,
+                            iconColor: WarnaApp.wrBlack,
+                            label: facilities[0],
+                            fontSize: 12,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+
+                if (facilities.length > 1)
                   _IconLabel(
-                    icon: Icons.coffee_rounded,
+                    icon: _facilityIcon(facilities[1]),
                     iconSize: 20,
                     iconColor: WarnaApp.wrBlack,
-                    label: "Free Breakfast",
+                    label: facilities[1],
                     fontSize: 12,
                   ),
 
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: _IconLabel(
-                        icon: Icons.star_rate_rounded,
-                        iconSize: 20,
-                        iconColor: WarnaApp.wrYellow,
-                        label: "5.0",
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              SizedBox(height: 12),
-
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextCustom(
-                    "The Nautilus Maldives",
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  TextCustom(
-                    "Rp85/Day",
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ],
-              ),
-
-              SizedBox(height: 5),
-
-              _IconLabel(
-                icon: Icons.location_on_outlined,
-                iconSize: 18,
-                iconColor: WarnaApp.wrBlue,
-                label: "The Nautilus Maldives, Baa Atoll",
-                fontSize: 10,
-                textColor: WarnaApp.wrBlack.withValues(alpha: 0.4),
-                gap: 0,
-              ),
-
-              SizedBox(height: 12),
-
-              TextCustom(
-                "Description",
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: WarnaApp.wrBlue,
-              ),
-
-              SizedBox(height: 5),
-
-              _ExpandableText(
-                text: _description,
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                color: WarnaApp.wrBlack.withValues(alpha: 0.4),
-              ),
-
-              SizedBox(height: 10),
-
-              TextCustom(
-                "Photos",
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w500,
-                color: WarnaApp.wrBlue,
-              ),
-
-              SizedBox(height: 10),
-
-              const _PhotoGallery(photos: _photos),
-
-              SizedBox(height: 18),
-
-              Center(
-                child: Container(
-                  width: 156,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(30),
-                    color: WarnaApp.wrGreen2,
-                  ),
-                  child: Center(
-                    child: TextCustom(
-                      "Book Now",
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: WarnaApp.wrWhite,
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _IconLabel(
+                      icon: Icons.star_rate_rounded,
+                      iconSize: 20,
+                      iconColor: WarnaApp.wrYellow,
+                      label: detail.rating.toStringAsFixed(1),
+                      fontSize: 12,
                     ),
                   ),
                 ),
+              ],
+            ),
+
+            SizedBox(height: 12),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: TextCustom(
+                    detail.name,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                SizedBox(width: 12),
+                TextCustom(
+                  formatRupiah(detail.ticketPrice),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ],
+            ),
+
+            SizedBox(height: 5),
+
+            _IconLabel(
+              icon: Icons.location_on_outlined,
+              iconSize: 18,
+              iconColor: WarnaApp.wrBlue,
+              label: detail.location,
+              fontSize: 10,
+              textColor: WarnaApp.wrBlack.withValues(alpha: 0.4),
+              gap: 0,
+            ),
+
+            SizedBox(height: 12),
+
+            TextCustom(
+              "Description",
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: WarnaApp.wrBlue,
+            ),
+
+            SizedBox(height: 5),
+
+            _ExpandableText(
+              text: detail.description,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: WarnaApp.wrBlack.withValues(alpha: 0.4),
+            ),
+
+            SizedBox(height: 10),
+
+            TextCustom(
+              "Photos",
+              fontSize: 16.sp,
+              fontWeight: FontWeight.w500,
+              color: WarnaApp.wrBlue,
+            ),
+
+            SizedBox(height: 10),
+
+            _PhotoGallery(photos: photos),
+
+            SizedBox(height: 18),
+
+            Center(
+              child: Container(
+                width: 156,
+                height: 48,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  color: WarnaApp.wrGreen2,
+                ),
+                child: Center(
+                  child: TextCustom(
+                    "Book Now",
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: WarnaApp.wrWhite,
+                  ),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+IconData _facilityIcon(String name) {
+  final key = name.toLowerCase();
+
+  if (key.contains('wifi')) return Icons.wifi_rounded;
+  if (key.contains('parking')) return Icons.local_parking_rounded;
+  if (key.contains('toilet')) return Icons.wc_rounded;
+  if (key.contains('guide') ||
+      key.contains('ranger') ||
+      key.contains('porter')) {
+    return Icons.explore_outlined;
+  }
+  if (key.contains('food')) return Icons.restaurant_rounded;
+  if (key.contains('boat')) return Icons.directions_boat_rounded;
+  if (key.contains('diving') || key.contains('snorkel')) {
+    return Icons.scuba_diving_rounded;
+  }
+  if (key.contains('souvenir')) return Icons.shopping_bag_outlined;
+  if (key.contains('museum')) return Icons.museum_outlined;
+
+  return Icons.check_circle_outline_rounded;
 }
 
 class _LoveButton extends StatelessWidget {
@@ -334,10 +386,10 @@ class _PhotoGallery extends StatefulWidget {
   const _PhotoGallery({required this.photos});
 
   @override
-  State<_PhotoGallery> createState() => __PhotoGalleryState();
+  State<_PhotoGallery> createState() => _PhotoGalleryState();
 }
 
-class __PhotoGalleryState extends State<_PhotoGallery> {
+class _PhotoGalleryState extends State<_PhotoGallery> {
   static const double _itemWidth = 80;
   static const double _itemHeight = 95;
   static const double _gap = 8;
@@ -350,7 +402,7 @@ class __PhotoGalleryState extends State<_PhotoGallery> {
     super.dispose();
   }
 
-  void _openPhoto(String path) {
+  void _openPhoto(String source) {
     showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.75),
@@ -363,7 +415,7 @@ class __PhotoGalleryState extends State<_PhotoGallery> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(24),
-              child: Image.asset(path, fit: BoxFit.contain),
+              child: DestinationImage(source: source, fit: BoxFit.contain),
             ),
             Positioned(
               top: 10,
@@ -391,15 +443,15 @@ class __PhotoGalleryState extends State<_PhotoGallery> {
     );
   }
 
-  Widget _thumbnail(String path) {
+  Widget _thumbnail(String source) {
     return GestureDetector(
-      onTap: () => _openPhoto(path),
+      onTap: () => _openPhoto(source),
       child: SizedBox(
         width: _itemWidth,
         height: _itemHeight,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(25),
-          child: Image.asset(path, fit: BoxFit.cover),
+          child: DestinationImage(source: source),
         ),
       ),
     );

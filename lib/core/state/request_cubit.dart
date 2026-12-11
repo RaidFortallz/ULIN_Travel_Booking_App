@@ -43,5 +43,14 @@ abstract class RequestCubit<T> extends Cubit<RequestState<T>> {
         ),
       );
     }
+
+    catch (_) {
+      emit(
+        RequestState<T>(
+          status: RequestStatus.failure,
+          message: 'Unexpected response from the server.'
+        ),
+      );
+    }
   }
 }

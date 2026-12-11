@@ -4,6 +4,11 @@ import 'package:get_it/get_it.dart';
 import 'package:ulin/core/network/api_client.dart';
 import 'package:ulin/core/network/session_expired_notifier.dart';
 import 'package:ulin/core/storage/token_storage.dart';
+import 'package:ulin/features/admin/data/datasources/admin_remote_data_source.dart';
+import 'package:ulin/features/admin/data/repositories/admin_repository_impl.dart';
+import 'package:ulin/features/admin/domain/repositories/admin_repository.dart';
+import 'package:ulin/features/admin/presentation/cubit/admin_summary_cubit.dart';
+import 'package:ulin/features/admin/presentation/cubit/create_destination_cubit.dart';
 import 'package:ulin/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:ulin/features/auth/data/datasources/google_auth_data_source.dart';
 import 'package:ulin/features/auth/data/repositories/auth_repository_impl.dart';
@@ -18,6 +23,11 @@ import 'package:ulin/features/bottom_tabs/profile/domain/repositories/profile_re
 import 'package:ulin/features/bottom_tabs/profile/presentation/cubit/profile_cubit.dart';
 import 'package:persistent_bottom_nav_bar_v2/persistent_bottom_nav_bar_v2.dart'
     show PersistentTabController;
+import 'package:ulin/features/explore/destination/data/datasources/destination_remote_data_source.dart';
+import 'package:ulin/features/explore/destination/data/repositories/destination_repository_impl.dart';
+import 'package:ulin/features/explore/destination/domain/repositories/destination_repository.dart';
+import 'package:ulin/features/explore/destination/presentation/cubit/destination_detail_cubit.dart';
+import 'package:ulin/features/explore/destination/presentation/cubit/destination_list_cubit.dart';
 import 'package:ulin/features/explore/destination/presentation/cubit/saved_destinations_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
@@ -62,6 +72,30 @@ Future<void> setupDependencies() async {
   );
 
   getIt.registerLazySingleton<SavedDestinationsCubit>(
-  () => SavedDestinationsCubit(),
-);
+    () => SavedDestinationsCubit(),
+  );
+
+  getIt.registerLazySingleton<DestinationRemoteDataSource>(
+    () => DestinationRemoteDataSource(getIt()),
+  );
+  getIt.registerLazySingleton<DestinationRepository>(
+    () => DestinationRepositoryImpl(getIt()),
+  );
+  getIt.registerFactory<DestinationListCubit>(
+    () => DestinationListCubit(getIt()),
+  );
+  getIt.registerFactory<DestinationDetailCubit>(
+    () => DestinationDetailCubit(getIt()),
+  );
+
+  getIt.registerLazySingleton<AdminRemoteDataSource>(
+    () => AdminRemoteDataSource(getIt()),
+  );
+  getIt.registerLazySingleton<AdminRepository>(
+    () => AdminRepositoryImpl(getIt()),
+  );
+  getIt.registerFactory<AdminSummaryCubit>(() => AdminSummaryCubit(getIt()));
+  getIt.registerFactory<CreateDestinationCubit>(
+    () => CreateDestinationCubit(getIt()),
+  );
 }

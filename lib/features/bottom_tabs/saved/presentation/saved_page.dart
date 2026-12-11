@@ -55,7 +55,7 @@ class SavedPage extends StatelessWidget {
                           destination: destination,
                           onTap: () => showDestinationPreview(
                             context,
-                            id: destination.id,
+                            destination: destination,
                           ),
                         );
                       },

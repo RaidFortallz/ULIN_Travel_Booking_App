@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
 import 'package:ulin/core/constants/custom_widgets/text_custom.dart';
 
@@ -13,9 +14,7 @@ class BookingMenu extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           GestureDetector(
-            onTap: () {
-              
-            },
+            onTap: () => context.push('/places'),
             child: Column(
               children: [
                 Container(
@@ -24,7 +23,7 @@ class BookingMenu extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: WarnaApp.wrWhite,
-                    border: Border.all(color: WarnaApp.wrGreen, width: 2)
+                    border: Border.all(color: WarnaApp.wrGreen, width: 2),
                   ),
                   child: Center(
                     child: Image.asset(
@@ -41,9 +40,7 @@ class BookingMenu extends StatelessWidget {
           ),
 
           GestureDetector(
-            onTap: () {
-              
-            },
+            onTap: () {},
             child: Column(
               children: [
                 Container(
@@ -52,7 +49,7 @@ class BookingMenu extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: WarnaApp.wrWhite,
-                    border: Border.all(color: WarnaApp.wrGreen, width: 2)
+                    border: Border.all(color: WarnaApp.wrGreen, width: 2),
                   ),
                   child: Center(
                     child: Image.asset(
@@ -67,7 +64,7 @@ class BookingMenu extends StatelessWidget {
               ],
             ),
           ),
-      
+
           GestureDetector(
             child: Column(
               children: [
@@ -77,7 +74,7 @@ class BookingMenu extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: WarnaApp.wrWhite,
-                    border: Border.all(color: WarnaApp.wrGreen, width: 2)
+                    border: Border.all(color: WarnaApp.wrGreen, width: 2),
                   ),
                   child: Center(
                     child: Image.asset(
@@ -92,7 +89,7 @@ class BookingMenu extends StatelessWidget {
               ],
             ),
           ),
-      
+
           GestureDetector(
             child: Column(
               children: [
@@ -102,7 +99,7 @@ class BookingMenu extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: WarnaApp.wrWhite,
-                    border: Border.all(color: WarnaApp.wrGreen, width: 2)
+                    border: Border.all(color: WarnaApp.wrGreen, width: 2),
                   ),
                   child: Center(
                     child: Image.asset(
@@ -117,8 +114,6 @@ class BookingMenu extends StatelessWidget {
               ],
             ),
           ),
-      
-          
         ],
       ),
     );

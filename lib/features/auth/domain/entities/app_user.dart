@@ -14,6 +14,7 @@ class AppUser extends Equatable {
   final String? gender;
   final String? location;
   final String? avatarUrl;
+  final String role;
 
   const AppUser({
     required this.id,
@@ -29,10 +30,13 @@ class AppUser extends Equatable {
     this.gender,
     this.location,
     this.avatarUrl,
+    this.role = 'user',
   });
 
   String get displayName =>
       (username != null && username!.isNotEmpty) ? username! : name;
+
+  bool get isAdmin => role == 'admin';
 
   @override
   List<Object?> get props => [
@@ -49,5 +53,6 @@ class AppUser extends Equatable {
     gender,
     location,
     avatarUrl,
+    role,
   ];
 }

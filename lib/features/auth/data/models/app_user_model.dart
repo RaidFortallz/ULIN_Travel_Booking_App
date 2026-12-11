@@ -15,6 +15,7 @@ class AppUserModel extends AppUser {
     super.gender,
     super.location,
     super.avatarUrl,
+    super.role = 'user',
   });
 
   factory AppUserModel.fromJson(Map<String, dynamic> json) {
@@ -34,6 +35,7 @@ class AppUserModel extends AppUser {
       gender: profile?['gender'] as String?,
       location: profile?['location'] as String?,
       avatarUrl: profile?['avatar_url'] as String?,
+      role: (json['role'] as String?) ?? 'user',
     );
   }
 }

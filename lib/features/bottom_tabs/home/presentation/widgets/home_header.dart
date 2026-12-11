@@ -42,6 +42,7 @@ class HomeHeader extends StatelessWidget {
             fontSize: 18,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            color: WarnaApp.wrWhite,
           ),
         ),
 
