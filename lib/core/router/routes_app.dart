@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ulin/core/router/go_router_refresh_stream.dart';
 import 'package:ulin/features/admin/presentation/pages/add_destination_page.dart';
@@ -11,6 +12,7 @@ import 'package:ulin/features/auth/presentation/pages/register_page.dart';
 import 'package:ulin/features/auth/presentation/pages/reset_password_page.dart';
 import 'package:ulin/features/explore/destination/presentation/pages/destination_detail_page.dart';
 import 'package:ulin/features/explore/destination/presentation/pages/places_page.dart';
+import 'package:ulin/features/explore/destination/presentation/pages/popular_page.dart';
 import 'package:ulin/features/main/pages/main_page.dart';
 import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step1_page.dart';
 import 'package:ulin/features/bottom_tabs/profile/presentation/pages/profile_setup_step2_page.dart';
@@ -148,7 +150,36 @@ class RoutesApp {
           name: 'admin-destination-new',
           builder: (context, state) => const AddDestinationPage(),
         ),
+        GoRoute(
+          path: '/popular',
+          name: 'popular',
+          pageBuilder: (context, state) => CustomTransitionPage<void>(
+            key: state.pageKey,
+            transitionDuration: const Duration(milliseconds: 480),
+            reverseTransitionDuration: const Duration(milliseconds: 360),
+            child: const PopularPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+                  final curved = CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                    reverseCurve: Curves.easeInCubic,
+                  );
+
+                  return FadeTransition(
+                    opacity: curved,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.04),
+                        end: Offset.zero,
+                      ).animate(curved),
+                      child: child,
+                    ),
+                  );
+                },
+          ),
+        ),
       ],
-    ); 
+    );
   }
 }

@@ -1,5 +1,4 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
@@ -9,8 +8,8 @@ import 'package:ulin/core/di/injection.dart';
 import 'package:ulin/core/state/request_cubit.dart';
 import 'package:ulin/features/explore/destination/domain/entities/destination.dart';
 import 'package:ulin/features/explore/destination/presentation/cubit/destination_list_cubit.dart';
-import 'package:ulin/features/explore/destination/presentation/widgets/destination_card.dart';
 import 'package:ulin/features/explore/destination/presentation/widgets/destination_preview_sheet.dart';
+import 'package:ulin/features/explore/destination/presentation/widgets/destination_stack_cards.dart';
 
 class PopularDestinations extends StatefulWidget {
   const PopularDestinations({super.key});
@@ -20,12 +19,14 @@ class PopularDestinations extends StatefulWidget {
 }
 
 class _PopularDestinationsState extends State<PopularDestinations> {
+  static const int _limit = 5;
+
   final DestinationListCubit _cubit = getIt<DestinationListCubit>();
 
   @override
   void initState() {
     super.initState();
-    _cubit.load(limit: 10);
+    _cubit.load(limit: _limit);
   }
 
   @override
@@ -48,7 +49,7 @@ class _PopularDestinationsState extends State<PopularDestinations> {
               fontWeight: FontWeight.w600,
             ),
             GestureDetector(
-              onTap: () => context.push('/places'),
+              onTap: () => context.push('/popular'),
               child: TextCustom(
                 "See All",
                 fontSize: 13,
@@ -58,17 +59,17 @@ class _PopularDestinationsState extends State<PopularDestinations> {
           ],
         ),
 
-        SizedBox(height: 12),
+        const SizedBox(height: 10),
 
         BlocBuilder<DestinationListCubit, RequestState<List<Destination>>>(
           bloc: _cubit,
           builder: (context, state) {
             if (state.status == RequestStatus.failure) {
               return SizedBox(
-                height: 200.h,
+                height: 180,
                 child: ErrorRetry(
                   message: state.message ?? 'Failed to load destinations.',
-                  onRetry: () => _cubit.load(limit: 10),
+                  onRetry: () => _cubit.load(limit: _limit),
                 ),
               );
             }
@@ -76,15 +77,12 @@ class _PopularDestinationsState extends State<PopularDestinations> {
             final items = state.data;
 
             if (items == null) {
-              return SizedBox(
-                height: 200.h,
-                child: const Center(child: CircularProgressIndicator()),
-              );
+              return const DestinationStackSkeleton();
             }
 
             if (items.isEmpty) {
               return SizedBox(
-                height: 200.h,
+                height: 180,
                 child: Center(
                   child: TextCustom(
                     "No destinations yet",
@@ -95,26 +93,10 @@ class _PopularDestinationsState extends State<PopularDestinations> {
               );
             }
 
-            return SizedBox(
-              height: 200.h,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: items.length,
-                separatorBuilder: (context, index) => SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final destination = items[index];
-
-                  return DestinationCard(
-                    destination: destination,
-                    width: 200.w,
-                    height: 200.h,
-                    onTap: () => showDestinationPreview(
-                      context,
-                      destination: destination,
-                    ),
-                  );
-                },
-              ),
+            return DestinationStackCards(
+              items: items.take(_limit).toList(),
+              onTap: (destination) =>
+                  showDestinationPreview(context, destination: destination),
             );
           },
         ),

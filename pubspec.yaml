@@ -58,6 +58,7 @@ dependencies:
   awesome_snackbar_content: ^0.1.8
   lottie: ^3.8.2
   smooth_sheets: ^1.4.0
+  shimmer: ^4.0.0
 
 dev_dependencies:
   flutter_test:

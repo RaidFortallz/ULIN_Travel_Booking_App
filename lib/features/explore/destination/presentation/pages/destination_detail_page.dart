@@ -54,25 +54,26 @@ class _DestinationDetailPageState extends State<DestinationDetailPage> {
         ),
         title: TextCustom("Details", fontSize: 18),
       ),
-      body: BlocBuilder<DestinationDetailCubit, RequestState<DestinationDetail>>(
-        bloc: _cubit,
-        builder: (context, state) {
-          final detail = state.data;
+      body:
+          BlocBuilder<DestinationDetailCubit, RequestState<DestinationDetail>>(
+            bloc: _cubit,
+            builder: (context, state) {
+              final detail = state.data;
 
-          if (state.status == RequestStatus.failure) {
-            return ErrorRetry(
-              message: state.message ?? 'Failed to load this destination.',
-              onRetry: () => _cubit.load(widget.id),
-            );
-          }
+              if (state.status == RequestStatus.failure) {
+                return ErrorRetry(
+                  message: state.message ?? 'Failed to load this destination.',
+                  onRetry: () => _cubit.load(widget.id),
+                );
+              }
 
-          if (detail == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
+              if (detail == null) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-          return _buildContent(detail);
-        },
-      ),
+              return _buildContent(detail);
+            },
+          ),
     );
   }
 
@@ -101,13 +102,14 @@ class _DestinationDetailPageState extends State<DestinationDetailPage> {
                   Positioned(
                     top: 14,
                     right: 14,
-                    child: BlocBuilder<SavedDestinationsCubit, List<Destination>>(
-                      bloc: _saved,
-                      builder: (context, saved) => _LoveButton(
-                        isSaved: saved.any((d) => d.id == detail.id),
-                        onTap: () => _saved.toggle(detail.toSummary()),
-                      ),
-                    ),
+                    child:
+                        BlocBuilder<SavedDestinationsCubit, List<Destination>>(
+                          bloc: _saved,
+                          builder: (context, saved) => _LoveButton(
+                            isSaved: saved.any((d) => d.id == detail.id),
+                            onTap: () => _saved.toggle(detail.toSummary()),
+                          ),
+                        ),
                   ),
                 ],
               ),
@@ -288,7 +290,6 @@ class _LoveButton extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: WarnaApp.wrWhite,
-          border: Border.all(color: WarnaApp.wrRed, width: 1.5),
         ),
         child: Center(
           child: AnimatedSwitcher(
@@ -296,7 +297,7 @@ class _LoveButton extends StatelessWidget {
             child: Icon(
               Icons.favorite_rounded,
               key: ValueKey(isSaved),
-              size: 20,
+              size: 26,
               color: isSaved ? WarnaApp.wrRed : WarnaApp.wrGrey,
             ),
           ),

@@ -28,6 +28,7 @@ import 'package:ulin/features/explore/destination/data/repositories/destination_
 import 'package:ulin/features/explore/destination/domain/repositories/destination_repository.dart';
 import 'package:ulin/features/explore/destination/presentation/cubit/destination_detail_cubit.dart';
 import 'package:ulin/features/explore/destination/presentation/cubit/destination_list_cubit.dart';
+import 'package:ulin/features/explore/destination/presentation/cubit/popular_details_cubit.dart';
 import 'package:ulin/features/explore/destination/presentation/cubit/saved_destinations_cubit.dart';
 
 final GetIt getIt = GetIt.instance;
@@ -98,4 +99,7 @@ Future<void> setupDependencies() async {
   getIt.registerFactory<CreateDestinationCubit>(
     () => CreateDestinationCubit(getIt()),
   );
+  getIt.registerFactory<PopularDetailsCubit>(
+  () => PopularDetailsCubit(getIt()),
+);
 }
