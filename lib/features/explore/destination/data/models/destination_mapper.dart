@@ -15,6 +15,9 @@ class DestinationMapper {
       rating: (json['rating'] as num).toDouble(),
       reviewsCount: (json['reviews_count'] as num).toInt(),
       image: (json['cover_url'] as String?) ?? kFallbackDestinationImage,
+      ticketPrice: (json['ticket_price'] as num?)?.toInt(),
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 

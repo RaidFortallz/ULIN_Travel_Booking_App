@@ -2,9 +2,6 @@ import 'package:ulin/features/explore/destination/domain/entities/destination.da
 
 class DestinationDetail extends Destination {
   final String description;
-  final int? ticketPrice;
-  final double? latitude;
-  final double? longitude;
   final List<String> facilities;
   final List<String> photos;
 
@@ -17,10 +14,10 @@ class DestinationDetail extends Destination {
     required super.rating,
     required super.reviewsCount,
     required super.image,
+    super.ticketPrice,
+    super.latitude,
+    super.longitude,
     required this.description,
-    this.ticketPrice,
-    this.latitude,
-    this.longitude,
     this.facilities = const [],
     this.photos = const [],
   });
@@ -35,17 +32,12 @@ class DestinationDetail extends Destination {
       rating: rating,
       reviewsCount: reviewsCount,
       image: image,
+      ticketPrice: ticketPrice,
+      latitude: latitude,
+      longitude: longitude,
     );
   }
 
   @override
-  List<Object?> get props => [
-    ...super.props,
-    description,
-    ticketPrice,
-    latitude,
-    longitude,
-    facilities,
-    photos,
-  ];
+  List<Object?> get props => [...super.props, description, facilities, photos];
 }

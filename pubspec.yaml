@@ -59,6 +59,7 @@ dependencies:
   lottie: ^3.8.2
   smooth_sheets: ^1.4.0
   shimmer: ^4.0.0
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -92,6 +93,7 @@ flutter:
     - assets/images/button/
     - assets/images/booking_menu/
     - assets/images/places/
+    - assets/globe/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

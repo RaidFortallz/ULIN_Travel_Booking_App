@@ -9,6 +9,9 @@ class Destination extends Equatable {
   final double rating;
   final int reviewsCount;
   final String image;
+  final int? ticketPrice;
+  final double? latitude;
+  final double? longitude;
 
   const Destination({
     required this.id,
@@ -19,9 +22,14 @@ class Destination extends Equatable {
     required this.rating,
     required this.reviewsCount,
     required this.image,
+    this.ticketPrice,
+    this.latitude,
+    this.longitude,
   });
 
   String get location => '$city, $province';
+
+  bool get hasCoordinates => latitude != null && longitude != null;
 
   @override
   List<Object?> get props => [
@@ -33,5 +41,8 @@ class Destination extends Equatable {
     rating,
     reviewsCount,
     image,
+    ticketPrice,
+    latitude,
+    longitude,
   ];
 }
