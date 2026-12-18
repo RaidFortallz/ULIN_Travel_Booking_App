@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
@@ -132,7 +133,7 @@ class _PlacesPageState extends State<PlacesPage>
                       child: Center(
                         child: TextCustom(
                           "No destinations yet",
-                          fontSize: 13,
+                          fontSize: 13.sp,
                           color: WarnaApp.wrBlack.withValues(alpha: 0.4),
                         ),
                       ),
@@ -153,9 +154,12 @@ class _PlacesPageState extends State<PlacesPage>
 
     final media = MediaQuery.of(context);
     final topPad = media.padding.top;
-    final dockBottom = media.padding.bottom + 12;
-    const dockHeight = 46.0;
-    final captionBottom = dockBottom + dockHeight + 12;
+    final dockBottom = media.padding.bottom + 12.h;
+    final dockHeight = 46.h;
+    final captionBottom = dockBottom + dockHeight + 12.h;
+    final headerTop = topPad + 4.h;
+    final headerHeight = 56.h;
+    final bodyTop = headerTop + headerHeight + 4.h;
 
     void openPreview(Destination destination) {
       showDestinationPreview(context, destination: destination);
@@ -178,7 +182,7 @@ class _PlacesPageState extends State<PlacesPage>
             fit: StackFit.expand,
             children: [
               Positioned(
-                top: topPad + 64,
+                top: bodyTop,
                 left: 0,
                 right: 0,
                 bottom: 0,
@@ -225,10 +229,10 @@ class _PlacesPageState extends State<PlacesPage>
               if (matches == 0) Center(child: _EmptyState(onClear: _reset)),
 
               Positioned(
-                top: topPad + 8,
-                left: 16,
-                right: 16,
-                height: 48,
+                top: headerTop,
+                left: 16.w,
+                right: 16.w,
+                height: headerHeight,
                 child: _Header(
                   matches: matches,
                   globe: _globe,
@@ -237,8 +241,8 @@ class _PlacesPageState extends State<PlacesPage>
               ),
 
               Positioned(
-                left: 16,
-                right: 12,
+                left: 16.w,
+                right: 12.w,
                 bottom: dockBottom,
                 height: dockHeight,
                 child: Row(
@@ -247,7 +251,7 @@ class _PlacesPageState extends State<PlacesPage>
                       count: _filter.activeCount,
                       onTap: _openPanel,
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: 10.w),
                     Expanded(
                       child: PlacesCategoryBar(
                         counts: facets.categories,
@@ -330,7 +334,7 @@ class _Frame extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(
-            height: 56,
+            height: 56.h,
             child: Align(
               alignment: Alignment.centerLeft,
               child: IconButton(
@@ -365,18 +369,18 @@ class _Backdrop extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: -80,
-          right: -70,
+          top: -80.r,
+          right: -70.r,
           child: _Glow(
-            size: 260,
+            size: 260.r,
             color: WarnaApp.wrGreen3.withValues(alpha: 0.16),
           ),
         ),
         Positioned(
-          bottom: 120,
-          left: -90,
+          bottom: 120.h,
+          left: -90.r,
           child: _Glow(
-            size: 280,
+            size: 280.r,
             color: const Color(0xFF38A3D8).withValues(alpha: 0.14),
           ),
         ),
@@ -422,44 +426,55 @@ class _Header extends StatelessWidget {
         GestureDetector(
           onTap: () => context.pop(),
           child: Container(
-            width: 44,
-            height: 44,
+            width: 44.r,
+            height: 44.r,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: Colors.white,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+                  blurRadius: 12.r,
+                  offset: Offset(0, 4.h),
                 ),
               ],
             ),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            child: Icon(Icons.arrow_back_ios_new_rounded, size: 18.r),
           ),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12.w),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextCustom(
-                'Drag to explore',
-                fontSize: 11,
-                color: WarnaApp.wrBlack.withValues(alpha: 0.45),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextCustom(
+                    'Drag to explore',
+                    fontSize: 11.sp,
+                    color: WarnaApp.wrBlack.withValues(alpha: 0.45),
+                  ),
+                  TextCustom(
+                    'Places',
+                    fontSize: 22.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ],
               ),
-              TextCustom('Places', fontSize: 22, fontWeight: FontWeight.w600),
-            ],
+            ),
           ),
         ),
         _ViewToggle(globe: globe, onChanged: onToggle),
-        const SizedBox(width: 8),
+        SizedBox(width: 8.w),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 7.h),
           decoration: BoxDecoration(
             color: WarnaApp.wrGreen3.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(16.r),
           ),
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 260),
@@ -478,7 +493,7 @@ class _Header extends StatelessWidget {
             child: TextCustom(
               '$matches',
               key: ValueKey(matches),
-              fontSize: 13,
+              fontSize: 13.sp,
               fontWeight: FontWeight.w700,
               color: WarnaApp.wrGreen3,
             ),
@@ -500,12 +515,12 @@ class _ViewToggle extends StatelessWidget {
     return GestureDetector(
       onTap: () => onChanged(!globe),
       child: Container(
-        width: 84,
-        height: 40,
-        padding: const EdgeInsets.all(4),
+        width: 84.w,
+        height: 40.h,
+        padding: EdgeInsets.all(4.r),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(22.r),
           border: Border.all(color: WarnaApp.wrGreen3.withValues(alpha: 0.25)),
         ),
         child: Stack(
@@ -515,16 +530,16 @@ class _ViewToggle extends StatelessWidget {
               duration: const Duration(milliseconds: 320),
               curve: Curves.easeOutBack,
               child: Container(
-                width: 36,
-                height: 32,
+                width: 36.w,
+                height: 32.h,
                 decoration: BoxDecoration(
                   color: WarnaApp.wrGreen3,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(18.r),
                   boxShadow: [
                     BoxShadow(
                       color: WarnaApp.wrGreen3.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+                      blurRadius: 8.r,
+                      offset: Offset(0, 3.h),
                     ),
                   ],
                 ),
@@ -536,7 +551,7 @@ class _ViewToggle extends StatelessWidget {
                   child: Center(
                     child: Icon(
                       Icons.bubble_chart_rounded,
-                      size: 20,
+                      size: 20.r,
                       color: globe ? WarnaApp.wrGreen3 : Colors.white,
                     ),
                   ),
@@ -545,7 +560,7 @@ class _ViewToggle extends StatelessWidget {
                   child: Center(
                     child: Icon(
                       Icons.public_rounded,
-                      size: 20,
+                      size: 20.r,
                       color: globe ? Colors.white : WarnaApp.wrGreen3,
                     ),
                   ),
@@ -570,8 +585,8 @@ class _FilterButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 46,
-        height: 46,
+        width: 46.r,
+        height: 46.r,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -583,24 +598,28 @@ class _FilterButton extends StatelessWidget {
                   boxShadow: [
                     BoxShadow(
                       color: WarnaApp.wrGreen3.withValues(alpha: 0.4),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                      blurRadius: 12.r,
+                      offset: Offset(0, 4.h),
                     ),
                   ],
                 ),
-                child: const Icon(Icons.tune_rounded, color: Colors.white),
+                child: Icon(
+                  Icons.tune_rounded,
+                  color: Colors.white,
+                  size: 24.r,
+                ),
               ),
             ),
             Positioned(
-              top: -4,
-              right: -4,
+              top: -4.r,
+              right: -4.r,
               child: AnimatedScale(
                 scale: count > 0 ? 1 : 0,
                 duration: const Duration(milliseconds: 250),
                 curve: Curves.easeOutBack,
                 child: Container(
-                  width: 20,
-                  height: 20,
+                  width: 20.r,
+                  height: 20.r,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white,
@@ -609,7 +628,7 @@ class _FilterButton extends StatelessWidget {
                   child: Center(
                     child: TextCustom(
                       '$count',
-                      fontSize: 10,
+                      fontSize: 10.sp,
                       fontWeight: FontWeight.w700,
                       color: WarnaApp.wrGreen3,
                     ),
@@ -636,33 +655,33 @@ class _EmptyState extends StatelessWidget {
       children: [
         Icon(
           Icons.travel_explore_rounded,
-          size: 54,
+          size: 54.r,
           color: WarnaApp.wrGreen3.withValues(alpha: 0.5),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10.h),
         TextCustom(
           'No places match',
-          fontSize: 15,
+          fontSize: 15.sp,
           fontWeight: FontWeight.w600,
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4.h),
         TextCustom(
           'Try loosening your filters.',
-          fontSize: 12,
+          fontSize: 12.sp,
           color: WarnaApp.wrBlack.withValues(alpha: 0.5),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: 14.h),
         GestureDetector(
           onTap: onClear,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
             decoration: BoxDecoration(
               color: WarnaApp.wrGreen3,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(18.r),
             ),
             child: TextCustom(
               'Clear filters',
-              fontSize: 13,
+              fontSize: 13.sp,
               fontWeight: FontWeight.w600,
               color: Colors.white,
             ),

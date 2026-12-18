@@ -1,15 +1,19 @@
 import 'dart:math' as math;
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:ulin/core/constants/colors_theme.dart';
+import 'package:ulin/core/constants/custom_widgets/text_custom.dart';
 import 'package:ulin/features/explore/destination/domain/entities/destination.dart';
 import 'package:ulin/features/explore/destination/presentation/widgets/destination_image.dart';
 import 'package:ulin/features/explore/destination/presentation/widgets/places/places_caption_card.dart';
 import 'package:ulin/features/explore/destination/presentation/widgets/places/places_filter.dart';
 
-const double _kBubble = 86;
-const double _kSpacing = _kBubble * 1.26;
+double get _kBubble => 88.w;
+double get _kSpacing => _kBubble * 1.3;
 
 double _lerp(double a, double b, double t) => a + (b - a) * t;
 
@@ -50,12 +54,14 @@ class _Frame {
   final Offset pos;
   final double scale;
   final double wash;
+  final double focus;
 
   const _Frame({
     required this.destination,
     required this.pos,
     required this.scale,
     required this.wash,
+    required this.focus,
   });
 }
 
@@ -84,6 +90,7 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
   late final AnimationController _layout;
   late final AnimationController _intro;
   late final AnimationController _recenterCtl;
+  late final AnimationController _float;
 
   late List<Destination> _ranked;
   late Map<String, int> _rank;
@@ -98,6 +105,11 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
   bool _centered = false;
   Offset _recenterFrom = Offset.zero;
   Offset _recenterTarget = Offset.zero;
+
+  Offset get _restTranslation => Offset(
+    _viewport.width / 2 - _sceneW / 2,
+    _viewport.height / 2 - _sceneH / 2,
+  );
 
   @override
   void initState() {
@@ -118,6 +130,11 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
       vsync: this,
       duration: const Duration(milliseconds: 550),
     )..addListener(_onRecenterTick);
+
+    _float = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 7),
+    )..repeat();
 
     _init();
   }
@@ -142,6 +159,7 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
     _layout.dispose();
     _intro.dispose();
     _recenterCtl.dispose();
+    _float.dispose();
     _tc.dispose();
     super.dispose();
   }
@@ -169,8 +187,8 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
       maxY = math.max(maxY, point.dy.abs());
     }
 
-    _sceneW = math.max(360.0, 2 * (maxX + _kBubble) + 80);
-    _sceneH = math.max(360.0, 2 * (maxY + _kBubble) + 80);
+    _sceneW = math.max(360.w, 2 * (maxX + _kBubble) + 160.w);
+    _sceneH = math.max(360.w, 2 * (maxY + _kBubble) + 160.w);
 
     _from = {for (final d in _ranked) d.id: Offset.zero};
     _computeTargets();
@@ -211,10 +229,7 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
     final t = _tc.value.getTranslation();
 
     _recenterFrom = Offset(t.x, t.y);
-    _recenterTarget = Offset(
-      _viewport.width / 2 - _sceneW / 2,
-      _viewport.height / 2 - _sceneH / 2,
-    );
+    _recenterTarget = _restTranslation;
 
     _recenterCtl.forward(from: 0);
   }
@@ -227,6 +242,7 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
   }
 
   List<_Frame> _frames(Size viewport, Offset translation) {
+    final bubble = _kBubble;
     final e = Curves.easeInOutCubicEmphasized.transform(_layout.value);
     final sceneCenter = Offset(_sceneW / 2, _sceneH / 2);
     final viewCenter = Offset(
@@ -235,10 +251,10 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
     );
     final focusRadius = math.min(viewport.width, viewport.height) * 0.62;
     final total = math.max(1, _ranked.length);
+    final t = _float.value;
     final frames = <_Frame>[];
 
     for (final d in _ranked) {
-      final pos = Offset.lerp(_from[d.id]!, _to[d.id]!, e)! + sceneCenter;
       var vis = _lerp(_fromVis[d.id]!, _toVis[d.id]!, e);
 
       final delay = (_rank[d.id]! / total) * 0.55;
@@ -249,11 +265,18 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
 
       if (vis < 0.02) continue;
 
+      final phase = (_rank[d.id]! * 0.37) % 1.0;
+      final bob = Offset(
+        math.sin(2 * math.pi * (t + phase)) * 2.5.w,
+        math.cos(2 * math.pi * (t * 2 + phase)) * 3.5.w,
+      );
+      final pos = Offset.lerp(_from[d.id]!, _to[d.id]!, e)! + sceneCenter + bob;
+
       final screen = pos + translation;
-      if (screen.dx < -_kBubble ||
-          screen.dx > viewport.width + _kBubble ||
-          screen.dy < -_kBubble ||
-          screen.dy > viewport.height + _kBubble) {
+      if (screen.dx < -bubble ||
+          screen.dx > viewport.width + bubble ||
+          screen.dy < -bubble ||
+          screen.dy > viewport.height + bubble) {
         continue;
       }
 
@@ -265,8 +288,9 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
         _Frame(
           destination: d,
           pos: pos,
-          scale: _lerp(1.2, 0.5, fall) * vis,
-          wash: 0.55 * fall,
+          scale: _lerp(1.22, 0.5, fall) * vis,
+          wash: 0.5 * fall,
+          focus: math.pow(1 - fall, 2).toDouble() * vis,
         ),
       );
     }
@@ -306,6 +330,7 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
   }
 
   Widget _scene(Size viewport) {
+    final bubble = _kBubble;
     final frames = _frames(viewport, _translationOf(_tc.value))
       ..sort((a, b) => a.scale.compareTo(b.scale));
 
@@ -315,19 +340,37 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
         for (final frame in frames)
           Positioned(
             key: ValueKey(frame.destination.id),
-            left: frame.pos.dx - _kBubble / 2,
-            top: frame.pos.dy - _kBubble / 2,
-            width: _kBubble,
-            height: _kBubble,
+            left: frame.pos.dx - bubble / 2,
+            top: frame.pos.dy - bubble / 2,
+            width: bubble,
+            height: bubble,
             child: Transform.scale(
               scale: frame.scale,
               child: _Bubble(
                 destination: frame.destination,
                 wash: frame.wash,
+                focus: frame.focus,
+                pulse: _float,
                 onTap: () => widget.onTap(frame.destination),
               ),
             ),
           ),
+        for (final frame in frames)
+          if (frame.scale >= 0.9)
+            Positioned(
+              key: ValueKey('label-${frame.destination.id}'),
+              left: frame.pos.dx - 80.w,
+              top: frame.pos.dy + bubble * frame.scale / 2 + 8.h,
+              width: 160.w,
+              child: IgnorePointer(
+                child: _Label(
+                  name: frame.destination.name,
+                  alpha: ((frame.scale - 0.9) / 0.25)
+                      .clamp(0.0, 1.0)
+                      .toDouble(),
+                ),
+              ),
+            ),
       ],
     );
   }
@@ -341,33 +384,55 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
 
         if (!_centered) {
           _tc.value = Matrix4.translationValues(
-            viewport.width / 2 - _sceneW / 2,
-            viewport.height / 2 - _sceneH / 2,
+            _restTranslation.dx,
+            _restTranslation.dy,
             0,
           );
           _centered = true;
         }
 
+        final marginX = viewport.width * 0.55;
+        final marginTop = viewport.height * 0.55;
+        final marginBottom =
+            viewport.height * 0.55 + widget.bottomPadding + 140.h;
+
         return Stack(
           children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _RadarPainter(
+                    repaint: _tc,
+                    shift: () => _translationOf(_tc.value) - _restTranslation,
+                    unit: 120.w,
+                  ),
+                ),
+              ),
+            ),
+
             InteractiveViewer(
               transformationController: _tc,
               constrained: false,
               scaleEnabled: false,
-              boundaryMargin: const EdgeInsets.all(120),
+              boundaryMargin: EdgeInsets.fromLTRB(
+                marginX,
+                marginTop,
+                marginX,
+                marginBottom,
+              ),
               child: SizedBox(
                 width: _sceneW,
                 height: _sceneH,
                 child: AnimatedBuilder(
-                  animation: Listenable.merge([_tc, _layout, _intro]),
+                  animation: Listenable.merge([_tc, _layout, _intro, _float]),
                   builder: (context, _) => _scene(viewport),
                 ),
               ),
             ),
 
             Positioned(
-              left: 16,
-              right: 16,
+              left: 16.w,
+              right: 16.w,
               bottom: widget.bottomPadding,
               child: AnimatedBuilder(
                 animation: Listenable.merge([_tc, _layout]),
@@ -412,14 +477,100 @@ class _PlacesBubbleFieldState extends State<PlacesBubbleField>
   }
 }
 
+class _RadarPainter extends CustomPainter {
+  final Offset Function() shift;
+  final double unit;
+
+  _RadarPainter({
+    required Listenable repaint,
+    required this.shift,
+    required this.unit,
+  }) : super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = shift() * 0.28;
+    final center = Offset(size.width / 2, size.height / 2) + s;
+
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+
+    for (var k = 1; k <= 7; k++) {
+      ring.color = WarnaApp.wrGreen3.withValues(
+        alpha: math.max(0.03, 0.11 - k * 0.012),
+      );
+      canvas.drawCircle(center, k * unit, ring);
+    }
+
+    final spacing = unit * 0.3;
+    final ox = s.dx % spacing;
+    final oy = s.dy % spacing;
+    final dots = <Offset>[];
+
+    for (var x = ox - spacing; x < size.width + spacing; x += spacing) {
+      for (var y = oy - spacing; y < size.height + spacing; y += spacing) {
+        dots.add(Offset(x, y));
+      }
+    }
+
+    canvas.drawPoints(
+      PointMode.points,
+      dots,
+      Paint()
+        ..color = WarnaApp.wrGreen3.withValues(alpha: 0.13)
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RadarPainter old) => old.unit != unit;
+}
+
+class _PulsePainter extends CustomPainter {
+  final Color color;
+  final double focus;
+  final double phase;
+
+  const _PulsePainter({
+    required this.color,
+    required this.focus,
+    required this.phase,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = size.width / 2 * (1.05 + 0.4 * phase);
+
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..color = color.withValues(alpha: 0.5 * (1 - phase) * focus),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PulsePainter old) {
+    return old.phase != phase || old.focus != focus || old.color != color;
+  }
+}
+
 class _Bubble extends StatelessWidget {
   final Destination destination;
   final double wash;
+  final double focus;
+  final Animation<double> pulse;
   final VoidCallback onTap;
 
   const _Bubble({
     required this.destination,
     required this.wash,
+    required this.focus,
+    required this.pulse,
     required this.onTap,
   });
 
@@ -427,42 +578,156 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final ring = categoryColor(destination.category);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: DecoratedBox(
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        if (focus > 0.05)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedBuilder(
+                animation: pulse,
+                builder: (context, _) => CustomPaint(
+                  painter: _PulsePainter(
+                    color: ring,
+                    focus: focus,
+                    phase: (pulse.value * 3) % 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: onTap,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: SweepGradient(
+                  colors: [
+                    ring,
+                    ring.withValues(alpha: 0.55),
+                    ring,
+                    ring.withValues(alpha: 0.55),
+                    ring,
+                  ],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: ring.withValues(alpha: 0.30 + 0.2 * focus),
+                    blurRadius: 14.r + 8.r * focus,
+                    offset: Offset(0, 6.h),
+                  ),
+                ],
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(3.5.r),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(2.r),
+                    child: ClipOval(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          RepaintBoundary(
+                            child: DestinationImage(
+                              source: destination.image,
+                              cacheWidth: 260,
+                            ),
+                          ),
+                          if (wash > 0.01)
+                            IgnorePointer(
+                              child: ColoredBox(
+                                color: Colors.white.withValues(alpha: wash),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        if (focus > 0.4)
+          Positioned(
+            right: -4.w,
+            bottom: -2.h,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: ((focus - 0.4) / 0.4).clamp(0.0, 1.0).toDouble(),
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10.r),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 6.r,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.star_rounded,
+                        size: 11.r,
+                        color: WarnaApp.wrYellow,
+                      ),
+                      SizedBox(width: 2.w),
+                      TextCustom(
+                        destination.rating.toStringAsFixed(1),
+                        fontSize: 10.sp,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  final String name;
+  final double alpha;
+
+  const _Label({required this.name, required this.alpha});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white,
-          border: Border.all(color: ring, width: 2.5),
+          color: Colors.white.withValues(alpha: 0.92 * alpha),
+          borderRadius: BorderRadius.circular(12.r),
           boxShadow: [
             BoxShadow(
-              color: ring.withValues(alpha: 0.35),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
+              color: Colors.black.withValues(alpha: 0.10 * alpha),
+              blurRadius: 8.r,
+              offset: Offset(0, 3.h),
             ),
           ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: ClipOval(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                RepaintBoundary(
-                  child: DestinationImage(
-                    source: destination.image,
-                    cacheWidth: 240,
-                  ),
-                ),
-                if (wash > 0.01)
-                  IgnorePointer(
-                    child: ColoredBox(
-                      color: Colors.white.withValues(alpha: wash),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        child: TextCustom(
+          name,
+          fontSize: 11.sp,
+          fontWeight: FontWeight.w600,
+          color: WarnaApp.wrBlack.withValues(alpha: alpha),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );
@@ -476,6 +741,7 @@ class PlacesBubbleSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final bubble = _kBubble;
         final center = Offset(
           constraints.maxWidth / 2,
           constraints.maxHeight / 2,
@@ -495,13 +761,13 @@ class PlacesBubbleSkeleton extends StatelessWidget {
                     final fall = Curves.easeOut.transform(
                       (spot.distance / focusRadius).clamp(0.0, 1.0).toDouble(),
                     );
-                    final scale = _lerp(1.2, 0.5, fall);
+                    final scale = _lerp(1.22, 0.5, fall);
 
                     return Positioned(
-                      left: center.dx + spot.dx - _kBubble / 2,
-                      top: center.dy + spot.dy - _kBubble / 2,
-                      width: _kBubble,
-                      height: _kBubble,
+                      left: center.dx + spot.dx - bubble / 2,
+                      top: center.dy + spot.dy - bubble / 2,
+                      width: bubble,
+                      height: bubble,
                       child: Transform.scale(
                         scale: scale,
                         child: const DecoratedBox(

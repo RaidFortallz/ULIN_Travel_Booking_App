@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
 import 'package:ulin/core/constants/custom_widgets/text_custom.dart';
@@ -95,7 +96,7 @@ class _PlacesCategoryBarState extends State<PlacesCategoryBar> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: EdgeInsets.symmetric(horizontal: 4.w),
       child: Stack(
         key: _stackKey,
         children: [
@@ -110,12 +111,12 @@ class _PlacesCategoryBarState extends State<PlacesCategoryBar> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: WarnaApp.wrGreen3,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(22.r),
                   boxShadow: [
                     BoxShadow(
                       color: WarnaApp.wrGreen3.withValues(alpha: 0.4),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                      blurRadius: 12.r,
+                      offset: Offset(0, 4.h),
                     ),
                   ],
                 ),
@@ -126,7 +127,7 @@ class _PlacesCategoryBarState extends State<PlacesCategoryBar> {
             children: [
               for (var i = 0; i < options.length; i++)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: EdgeInsets.only(right: 8.w),
                   child: _CategoryChip(
                     key: _keys[i],
                     label: options[i] == null ? 'All' : capitalize(options[i]!),
@@ -169,10 +170,10 @@ class _CategoryChip extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
         decoration: BoxDecoration(
           color: selected ? Colors.transparent : Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(22.r),
           border: Border.all(
             color: selected
                 ? Colors.transparent
@@ -185,17 +186,17 @@ class _CategoryChip extends StatelessWidget {
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 250),
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 13.sp,
                 fontWeight: FontWeight.w600,
                 color: selected ? Colors.white : WarnaApp.wrGreen3,
               ),
               child: Text(label),
             ),
-            const SizedBox(width: 6),
+            SizedBox(width: 6.w),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 250),
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 11.sp,
                 color: selected
                     ? Colors.white.withValues(alpha: 0.8)
                     : WarnaApp.wrBlack.withValues(alpha: 0.4),
@@ -240,50 +241,54 @@ class PlacesFilterPanel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30.r)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.2),
-            blurRadius: 30,
-            offset: const Offset(0, -8),
+            blurRadius: 30.r,
+            offset: Offset(0, -8.h),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+          padding: EdgeInsets.fromLTRB(20.w, 10.h, 20.w, 16.h),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 40,
-                height: 4,
+                width: 40.w,
+                height: 4.h,
                 decoration: BoxDecoration(
                   color: WarnaApp.wrBlack.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(2),
+                  borderRadius: BorderRadius.circular(2.r),
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14.h),
               Row(
                 children: [
-                  TextCustom('Filters', fontSize: 20, fontWeight: FontWeight.w600),
+                  TextCustom(
+                    'Filters',
+                    fontSize: 20.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
                   const Spacer(),
                   GestureDetector(
                     onTap: onClose,
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      width: 36.r,
+                      height: 36.r,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: WarnaApp.wrBlack.withValues(alpha: 0.06),
                       ),
-                      child: const Icon(Icons.close_rounded, size: 20),
+                      child: Icon(Icons.close_rounded, size: 20.r),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6.h),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
@@ -292,8 +297,8 @@ class PlacesFilterPanel extends StatelessWidget {
                       _Section(
                         title: 'Region',
                         child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: 8.w,
+                          runSpacing: 8.h,
                           children: [
                             for (final entry in facets.provinces.entries)
                               _RegionChip(
@@ -304,7 +309,9 @@ class PlacesFilterPanel extends StatelessWidget {
                                   HapticFeedback.selectionClick();
 
                                   final next = {...filter.provinces};
-                                  if (!next.add(entry.key)) next.remove(entry.key);
+                                  if (!next.add(entry.key)) {
+                                    next.remove(entry.key);
+                                  }
 
                                   onChanged(filter.withProvinces(next));
                                 },
@@ -320,7 +327,8 @@ class PlacesFilterPanel extends StatelessWidget {
                           from: filter.priceFrom,
                           to: filter.priceTo,
                           onChanged: (from, to) {
-                            if (from == filter.priceFrom && to == filter.priceTo) {
+                            if (from == filter.priceFrom &&
+                                to == filter.priceTo) {
                               return;
                             }
 
@@ -338,7 +346,7 @@ class PlacesFilterPanel extends StatelessWidget {
                                 ? 'Any'
                                 : '${filter.minRating}+ stars',
                             key: ValueKey(filter.minRating),
-                            fontSize: 12,
+                            fontSize: 12.sp,
                             fontWeight: FontWeight.w600,
                             color: WarnaApp.wrGreen3,
                           ),
@@ -364,7 +372,7 @@ class PlacesFilterPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14.h),
               Row(
                 children: [
                   Expanded(
@@ -375,7 +383,7 @@ class PlacesFilterPanel extends StatelessWidget {
                       onTap: onReset,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12.w),
                   Expanded(
                     flex: 3,
                     child: _PanelButton(
@@ -406,22 +414,18 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14),
+      padding: EdgeInsets.only(top: 14.h),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              TextCustom(
-                title,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
+              TextCustom(title, fontSize: 14.sp, fontWeight: FontWeight.w600),
               const Spacer(),
               if (trailing != null) trailing!,
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10.h),
           child,
         ],
       ),
@@ -449,12 +453,12 @@ class _RegionChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
         decoration: BoxDecoration(
           color: selected
               ? WarnaApp.wrGreen3.withValues(alpha: 0.12)
               : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(18.r),
           border: Border.all(
             color: selected
                 ? WarnaApp.wrGreen3
@@ -469,10 +473,10 @@ class _RegionChip extends StatelessWidget {
               curve: Curves.easeOutCubic,
               child: selected
                   ? Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: EdgeInsets.only(right: 6.w),
                       child: Icon(
                         Icons.check_rounded,
-                        size: 14,
+                        size: 14.r,
                         color: WarnaApp.wrGreen3,
                       ),
                     )
@@ -480,14 +484,14 @@ class _RegionChip extends StatelessWidget {
             ),
             TextCustom(
               label,
-              fontSize: 12,
+              fontSize: 12.sp,
               fontWeight: FontWeight.w500,
               color: selected ? WarnaApp.wrGreen3 : WarnaApp.wrBlack,
             ),
-            const SizedBox(width: 6),
+            SizedBox(width: 6.w),
             TextCustom(
               '$count',
-              fontSize: 11,
+              fontSize: 11.sp,
               color: WarnaApp.wrBlack.withValues(alpha: 0.4),
             ),
           ],
@@ -508,14 +512,14 @@ class _PricePill extends StatelessWidget {
       duration: const Duration(milliseconds: 200),
       child: Container(
         key: ValueKey(label),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
         decoration: BoxDecoration(
           color: WarnaApp.wrGreen3.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(12.r),
         ),
         child: TextCustom(
           label,
-          fontSize: 11,
+          fontSize: 11.sp,
           fontWeight: FontWeight.w600,
           color: WarnaApp.wrGreen3,
         ),
@@ -539,7 +543,7 @@ class _PriceSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const padding = 14.0;
+    final padding = 14.w;
     final maxCount = math.max(1, histogram.reduce(math.max));
 
     return Column(
@@ -549,23 +553,23 @@ class _PriceSelector extends StatelessWidget {
             final track = constraints.maxWidth - padding * 2;
 
             return SizedBox(
-              height: 72,
+              height: 72.h,
               child: Stack(
                 children: [
                   for (var k = 0; k < kPriceBuckets; k++)
                     Positioned(
-                      left: padding + k * track / (kPriceBuckets - 1) - 9,
+                      left: padding + k * track / (kPriceBuckets - 1) - 9.w,
                       bottom: 0,
-                      width: 18,
+                      width: 18.w,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 320),
                         curve: Curves.easeOutCubic,
-                        height: 6 + 60 * histogram[k] / maxCount,
+                        height: 6.h + 60.h * histogram[k] / maxCount,
                         decoration: BoxDecoration(
                           color: (k >= from && k <= to)
                               ? WarnaApp.wrGreen3
                               : WarnaApp.wrGreen3.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(6.r),
                         ),
                       ),
                     ),
@@ -576,18 +580,18 @@ class _PriceSelector extends StatelessWidget {
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            trackHeight: 3,
+            trackHeight: 3.r,
             activeTrackColor: WarnaApp.wrGreen3,
             inactiveTrackColor: WarnaApp.wrGreen3.withValues(alpha: 0.18),
             thumbColor: WarnaApp.wrGreen3,
             overlayColor: WarnaApp.wrGreen3.withValues(alpha: 0.12),
             activeTickMarkColor: Colors.white.withValues(alpha: 0.7),
             inactiveTickMarkColor: WarnaApp.wrGreen3.withValues(alpha: 0.3),
-            rangeThumbShape: const RoundRangeSliderThumbShape(
-              enabledThumbRadius: 9,
+            rangeThumbShape: RoundRangeSliderThumbShape(
+              enabledThumbRadius: 9.r,
               elevation: 2,
             ),
-            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            overlayShape: RoundSliderOverlayShape(overlayRadius: 14.r),
           ),
           child: RangeSlider(
             values: RangeValues(from.toDouble(), to.toDouble()),
@@ -599,18 +603,18 @@ class _PriceSelector extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          padding: EdgeInsets.symmetric(horizontal: 6.w),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               TextCustom(
                 kPriceLabels.first,
-                fontSize: 10,
+                fontSize: 10.sp,
                 color: WarnaApp.wrBlack.withValues(alpha: 0.4),
               ),
               TextCustom(
                 kPriceLabels.last,
-                fontSize: 10,
+                fontSize: 10.sp,
                 color: WarnaApp.wrBlack.withValues(alpha: 0.4),
               ),
             ],
@@ -633,14 +637,14 @@ class _StarButton extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.only(right: 6),
+        padding: EdgeInsets.only(right: 6.w),
         child: AnimatedScale(
           scale: filled ? 1.12 : 1,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutBack,
           child: Icon(
             filled ? Icons.star_rounded : Icons.star_border_rounded,
-            size: 34,
+            size: 34.r,
             color: filled
                 ? WarnaApp.wrYellow
                 : WarnaApp.wrBlack.withValues(alpha: 0.25),
@@ -667,16 +671,16 @@ class _PanelButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 50,
+        height: 50.h,
         decoration: BoxDecoration(
           color: filled ? WarnaApp.wrGreen3 : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(16.r),
           border: filled ? null : Border.all(color: WarnaApp.wrGreen3),
         ),
         child: Center(
           child: TextCustom(
             label,
-            fontSize: 14,
+            fontSize: 14.sp,
             fontWeight: FontWeight.w600,
             color: filled ? Colors.white : WarnaApp.wrGreen3,
           ),

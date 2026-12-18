@@ -1,11 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/painting.dart'
+    show
+        AssetImage,
+        ImageConfiguration,
+        ImageProvider,
+        ImageStream,
+        ImageStreamListener,
+        ResizeImage;
 import 'package:flutter/services.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:ulin/core/constants/app_assets.dart';
 import 'package:ulin/core/constants/colors_theme.dart';
 import 'package:ulin/core/constants/custom_widgets/text_custom.dart';
 import 'package:ulin/features/explore/destination/domain/entities/destination.dart';
@@ -15,6 +27,45 @@ import 'package:ulin/features/explore/destination/presentation/widgets/places/pl
 import 'package:webview_flutter/webview_flutter.dart';
 
 const String kGlobeQuality = 'medium';
+
+Future<String?> _thumbnail(String source) async {
+  try {
+    final ImageProvider base = source.startsWith('http')
+        ? CachedNetworkImageProvider(
+            source,
+            headers: const {'ngrok-skip-browser-warning': 'true'},
+          )
+        : AssetImage(source);
+
+    final provider = ResizeImage(base, width: 112);
+    final completer = Completer<ui.Image>();
+    final stream = provider.resolve(ImageConfiguration.empty);
+    late ImageStreamListener listener;
+
+    listener = ImageStreamListener(
+      (info, _) {
+        if (!completer.isCompleted) completer.complete(info.image.clone());
+        stream.removeListener(listener);
+      },
+      onError: (error, stackTrace) {
+        if (!completer.isCompleted) completer.completeError(error);
+        stream.removeListener(listener);
+      },
+    );
+
+    stream.addListener(listener);
+
+    final image = await completer.future.timeout(const Duration(seconds: 12));
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+
+    if (data == null) return null;
+
+    return 'data:image/png;base64,${base64Encode(data.buffer.asUint8List())}';
+  } catch (_) {
+    return null;
+  }
+}
 
 class PlacesGlobeView extends StatefulWidget {
   final List<Destination> items;
@@ -45,6 +96,7 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
   String? _error;
   String? _selectedId;
   Timer? _timeout;
+  int _imageGeneration = 0;
 
   @override
   void initState() {
@@ -66,8 +118,9 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
             return NavigationDecision.prevent;
           },
           onWebResourceError: (error) {
-            if (!_ready)
+            if (!_ready) {
               _fail('The globe page failed to load: ${error.description}');
+            }
           },
         ),
       );
@@ -82,6 +135,7 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
     if (!listEquals(oldWidget.items, widget.items)) {
       _pushPins();
       _pushFilter();
+      _pushImages();
     } else if (oldWidget.filter != widget.filter) {
       _pushFilter();
     }
@@ -93,6 +147,7 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
 
   @override
   void dispose() {
+    _imageGeneration++;
     _timeout?.cancel();
     super.dispose();
   }
@@ -158,6 +213,9 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
       case 'deselect':
         setState(() => _selectedId = null);
         break;
+      case 'log':
+        debugPrint('[globe] $data');
+        break;
       case 'error':
         _fail((data['message'] as String?) ?? 'The globe failed to start.');
         break;
@@ -168,9 +226,13 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
     _timeout?.cancel();
     setState(() => _ready = true);
 
+    final scale = ScreenUtil().scaleWidth.clamp(0.85, 1.3).toDouble();
+    _run('ulin.setUiScale(${scale.toStringAsFixed(3)})');
+
     _pushPins();
     _pushFilter();
     _run('ulin.intro()');
+    _pushImages();
 
     if (!widget.active) _run('ulin.setActive(false)');
   }
@@ -188,6 +250,7 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
             'id': d.id,
             'lat': d.latitude,
             'lng': d.longitude,
+            'rating': d.rating,
             'color': _hex(categoryColor(d.category)),
           },
     ];
@@ -202,6 +265,37 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
     ];
 
     _run('ulin.setVisible(${jsonEncode(ids)})');
+  }
+
+  Future<void> _pushImages() async {
+    final generation = ++_imageGeneration;
+
+    final list = [
+      for (final d in widget.items)
+        if (d.hasCoordinates) d,
+    ]..sort((a, b) => b.rating.compareTo(a.rating));
+
+    for (var i = 0; i < list.length; i += 3) {
+      if (!mounted || generation != _imageGeneration) return;
+
+      final chunk = list.skip(i).take(3).toList();
+
+      final results = await Future.wait([
+        for (final d in chunk)
+          _thumbnail(d.image).then(
+            (url) async => url ?? await _thumbnail(kFallbackDestinationImage),
+          ),
+      ]);
+
+      if (!mounted || generation != _imageGeneration) return;
+
+      for (var k = 0; k < chunk.length; k++) {
+        final url = results[k];
+        if (url == null) continue;
+
+        _run('ulin.setImage(${jsonEncode(chunk[k].id)}, ${jsonEncode(url)})');
+      }
+    }
   }
 
   Destination? get _selected {
@@ -251,41 +345,52 @@ class _PlacesGlobeViewState extends State<PlacesGlobeView> {
 
         if (_ready) ...[
           Positioned(
-            top: 8,
-            right: 16,
-            child: _RoundButton(
-              icon: Icons.my_location_rounded,
-              onTap: () {
-                setState(() => _selectedId = null);
-                _run('ulin.select(null); ulin.reset()');
-              },
+            top: 8.h,
+            right: 16.w,
+            child: Column(
+              children: [
+                _RoundButton(
+                  icon: Icons.my_location_rounded,
+                  onTap: () {
+                    setState(() => _selectedId = null);
+                    _run('ulin.select(null); ulin.reset()');
+                  },
+                ),
+                SizedBox(height: 10.h),
+                _RoundButton(
+                  icon: Icons.add_rounded,
+                  onTap: () => _run('ulin.zoomBy(0.7)'),
+                ),
+                SizedBox(height: 10.h),
+                _RoundButton(
+                  icon: Icons.remove_rounded,
+                  onTap: () => _run('ulin.zoomBy(1.4)'),
+                ),
+              ],
             ),
           ),
 
           if (missing > 0)
             Positioned(
-              top: 14,
-              left: 16,
+              top: 14.h,
+              left: 16.w,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: TextCustom(
                   '$missing not on globe',
-                  fontSize: 10,
+                  fontSize: 10.sp,
                   color: WarnaApp.wrBlack.withValues(alpha: 0.55),
                 ),
               ),
             ),
 
           Positioned(
-            left: 16,
-            right: 16,
+            left: 16.w,
+            right: 16.w,
             bottom: widget.bottomPadding,
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 280),
@@ -333,20 +438,20 @@ class _RoundButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 42,
-        height: 42,
+        width: 42.r,
+        height: 42.r,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: Colors.white,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.12),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              blurRadius: 12.r,
+              offset: Offset(0, 4.h),
             ),
           ],
         ),
-        child: Icon(icon, size: 20, color: WarnaApp.wrGreen3),
+        child: Icon(icon, size: 20.r, color: WarnaApp.wrGreen3),
       ),
     );
   }
@@ -376,40 +481,40 @@ class _GlobeLoading extends StatelessWidget {
                     baseColor: const Color(0xFFE2E2E2),
                     highlightColor: const Color(0xFFF7F7F7),
                     child: Container(
-                      width: 220,
-                      height: 220,
+                      width: 220.r,
+                      height: 220.r,
                       decoration: const BoxDecoration(
                         shape: BoxShape.circle,
                         color: Colors.white,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  SizedBox(height: 18.h),
                   TextCustom(
                     'Preparing the globe...',
-                    fontSize: 13,
+                    fontSize: 13.sp,
                     color: WarnaApp.wrBlack.withValues(alpha: 0.5),
                   ),
                 ],
               )
             : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
+                padding: EdgeInsets.symmetric(horizontal: 32.w),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.public_off_rounded,
-                      size: 52,
+                      size: 52.r,
                       color: WarnaApp.wrGreen3.withValues(alpha: 0.5),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12.h),
                     TextCustom(
                       error!,
-                      fontSize: 13,
+                      fontSize: 13.sp,
                       textAlign: TextAlign.center,
                       color: WarnaApp.wrBlack.withValues(alpha: 0.6),
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16.h),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -418,7 +523,7 @@ class _GlobeLoading extends StatelessWidget {
                           filled: true,
                           onTap: onRetry,
                         ),
-                        const SizedBox(width: 10),
+                        SizedBox(width: 10.w),
                         _TextAction(
                           label: 'Back to bubbles',
                           filled: false,
@@ -450,15 +555,15 @@ class _TextAction extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 10.h),
         decoration: BoxDecoration(
           color: filled ? WarnaApp.wrGreen3 : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(16.r),
           border: filled ? null : Border.all(color: WarnaApp.wrGreen3),
         ),
         child: TextCustom(
           label,
-          fontSize: 12,
+          fontSize: 12.sp,
           fontWeight: FontWeight.w600,
           color: filled ? Colors.white : WarnaApp.wrGreen3,
         ),
