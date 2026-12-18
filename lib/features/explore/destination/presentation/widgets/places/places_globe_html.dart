@@ -4,6 +4,7 @@ const String _head = r'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
+:root { --s: 50px; }
 html, body {
   margin: 0;
   padding: 0;
@@ -19,8 +20,76 @@ html, body {
     radial-gradient(circle at -8% 90%, rgba(56, 163, 216, 0.14), rgba(56, 163, 216, 0) 44%),
     linear-gradient(#F6F6F6, #DCEEF1);
 }
-#stage { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
-canvas { display: block; touch-action: none; }
+#stage { position: fixed; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; }
+#stage canvas { touch-action: none; }
+
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  margin-left: calc(var(--s) / -2);
+  margin-top: calc(var(--s) / -2);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.pin .ring {
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  box-sizing: border-box;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30);
+}
+.pin .in {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+.pin .ph {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--c), #ffffff);
+}
+.pin img {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.pin img.ok { opacity: 1; }
+.pin.sel .ring {
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.95), 0 8px 20px rgba(0, 0, 0, 0.38);
+}
+.pin::after {
+  content: '';
+  position: absolute;
+  left: -5px; top: -5px; right: -5px; bottom: -5px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid var(--c);
+  opacity: 0;
+  pointer-events: none;
+}
+.pin.sel::after { animation: pulse 1.6s ease-out infinite; }
+@keyframes pulse {
+  0% { transform: scale(0.92); opacity: 0.85; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
 </style>
 </head>
 <body>
@@ -35,13 +104,10 @@ const String _app = r'''
   var TAU = Math.PI * 2;
   var R = 1;
   var INDONESIA = { lat: -2.5, lon: 118 };
-  var ZOOM = { rest: 0.98, close: 0.55, min: 0.32, max: 1.7 };
-  var ANCHOR = 1.075;
-  var PHOTO_PX = 46;
-  var SEL_PX = 68;
-  var DOT_PX = 10;
-  var GAP_PX = 8;
-  var LAND_T = 38;
+  var ZOOM = { rest: 0.86, close: 0.5, min: 0.3, max: 1.7 };
+  var SIZE = 50;
+  var GAP = 12;
+  var STEM = 12;
 
   var ready = false;
   var active = true;
@@ -108,7 +174,26 @@ const String _app = r'''
 
   renderer.setClearColor(0x000000, 0);
   var canvas = renderer.domElement;
+  canvas.style.position = 'absolute';
+  canvas.style.left = '0';
+  canvas.style.top = '0';
+  canvas.style.zIndex = '1';
   stage.appendChild(canvas);
+
+  var overlay = document.createElement('canvas');
+  overlay.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:5;';
+  stage.appendChild(overlay);
+  var octx = overlay.getContext('2d');
+
+  var pinsLayer = document.createElement('div');
+  pinsLayer.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:6;overflow:hidden;';
+  stage.appendChild(pinsLayer);
+
+  function setSizeVar() {
+    document.documentElement.style.setProperty('--s', (SIZE * uiScale) + 'px');
+  }
+
+  setSizeVar();
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
@@ -122,28 +207,39 @@ const String _app = r'''
   var tmpC = new THREE.Vector3();
   var tmpP = new THREE.Vector3();
 
-  var baseMat = new THREE.ShaderMaterial({
-    vertexShader: [
-      'varying vec3 vN;',
-      'void main() {',
-      '  vN = normalize(normalMatrix * normal);',
-      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
-      '}'
-    ].join('\n'),
-    fragmentShader: [
-      'varying vec3 vN;',
-      'void main() {',
-      '  vec3 n = normalize(vN);',
-      '  float lit = clamp(dot(n, normalize(vec3(-0.4, 0.55, 1.0))), 0.0, 1.0);',
-      '  vec3 col = mix(vec3(0.80, 0.91, 0.93), vec3(0.92, 0.97, 0.98), lit);',
-      '  float rim = 1.0 - clamp(n.z, 0.0, 1.0);',
-      '  col = mix(col, vec3(0.0, 0.478, 0.549), pow(rim, 2.2) * 0.5);',
-      '  gl_FragColor = vec4(col, 1.0);',
-      '}'
-    ].join('\n')
+  var GLOBE_VERT = [
+    'varying vec2 vUv;',
+    'varying vec3 vN;',
+    'void main() {',
+    '  vUv = uv;',
+    '  vN = normalize(normalMatrix * normal);',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}'
+  ].join('\n');
+
+  var GLOBE_FRAG = [
+    'uniform sampler2D map;',
+    'varying vec2 vUv;',
+    'varying vec3 vN;',
+    'void main() {',
+    '  vec3 base = texture2D(map, vUv).rgb;',
+    '  vec3 n = normalize(vN);',
+    '  float lit = clamp(dot(n, normalize(vec3(-0.35, 0.5, 1.0))), 0.0, 1.0);',
+    '  vec3 col = base * (0.80 + 0.20 * lit);',
+    '  float rim = 1.0 - clamp(n.z, 0.0, 1.0);',
+    '  col = mix(col, vec3(0.0, 0.478, 0.549), pow(rim, 2.4) * 0.5);',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  var globeMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: null } },
+    vertexShader: GLOBE_VERT,
+    fragmentShader: GLOBE_FRAG
   });
-  var base = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), baseMat);
-  spin.add(base);
+
+  var globe = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 48), globeMat);
+  spin.add(globe);
 
   var atmosphere = new THREE.Mesh(
     new THREE.SphereGeometry(R * 1.13, 64, 48),
@@ -214,7 +310,7 @@ const String _app = r'''
       'void main() {',
       '  vec3 n = normalize(vN);',
       '  float c = fbm(vP * 2.3 + vec3(0.0, uTime * 0.015, 0.0));',
-      '  float a = smoothstep(0.53, 0.78, c) * 0.62;',
+      '  float a = smoothstep(0.55, 0.80, c) * 0.55;',
       '  a *= smoothstep(0.0, 0.3, n.z);',
       '  gl_FragColor = vec4(vec3(1.0), a);',
       '}'
@@ -226,150 +322,6 @@ const String _app = r'''
   clouds.renderOrder = 4;
   spin.add(clouds);
 
-  var dotsMat = new THREE.ShaderMaterial({
-    uniforms: { uPx: { value: 600 } },
-    vertexShader: [
-      'attribute float aSize;',
-      'attribute vec3 aColor;',
-      'attribute float aAlpha;',
-      'uniform float uPx;',
-      'varying vec3 vColor;',
-      'varying float vAlpha;',
-      'void main() {',
-      '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
-      '  float facing = normalize(normalMatrix * position).z;',
-      '  vColor = aColor;',
-      '  vAlpha = aAlpha * smoothstep(0.0, 0.28, facing);',
-      '  gl_PointSize = max(1.5, aSize * uPx / -mv.z);',
-      '  gl_Position = projectionMatrix * mv;',
-      '}'
-    ].join('\n'),
-    fragmentShader: [
-      'varying vec3 vColor;',
-      'varying float vAlpha;',
-      'void main() {',
-      '  float d = length(gl_PointCoord - vec2(0.5));',
-      '  if (d > 0.5) discard;',
-      '  float a = smoothstep(0.5, 0.32, d) * vAlpha;',
-      '  gl_FragColor = vec4(vColor, a);',
-      '}'
-    ].join('\n'),
-    transparent: true,
-    depthWrite: false
-  });
-  var dots = null;
-
-  function buildDots(img) {
-    var w = 1024;
-    var h = 512;
-    var cv = document.createElement('canvas');
-    cv.width = w;
-    cv.height = h;
-    var cx = cv.getContext('2d');
-    cx.drawImage(img, 0, 0, w, h);
-    var data = cx.getImageData(0, 0, w, h).data;
-
-    function sample(lat, lon) {
-      var u = (lon + 180) / 360;
-      var v = (90 - lat) / 180;
-      var x = Math.floor(((u % 1) + 1) % 1 * w) % w;
-      var y = clamp(Math.floor(v * h), 0, h - 1);
-      var i = (y * w + x) * 4;
-      return [data[i], data[i + 1], data[i + 2]];
-    }
-
-    function dist(a, b) {
-      var dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
-      return Math.sqrt(dr * dr + dg * dg + db * db);
-    }
-
-    var oceanSpots = [[0, -140], [-15, -120], [10, -150], [-5, -25], [20, -45], [-30, -15], [-30, 80], [-10, 75], [-20, -100], [25, -170]];
-    var landSpots = [[25, 15], [-5, -60], [60, 100], [-25, 134], [45, -100]];
-    var ref = [0, 0, 0];
-
-    oceanSpots.forEach(function (s) {
-      var c = sample(s[0], s[1]);
-      ref[0] += c[0]; ref[1] += c[1]; ref[2] += c[2];
-    });
-    ref = [ref[0] / oceanSpots.length, ref[1] / oceanSpots.length, ref[2] / oceanSpots.length];
-
-    function landness(c) { return smooth(LAND_T * 0.6, LAND_T * 1.4, dist(c, ref)); }
-
-    var oceanScore = 0;
-    oceanSpots.forEach(function (s) { oceanScore += landness(sample(s[0], s[1])); });
-    oceanScore /= oceanSpots.length;
-
-    var landScore = 0;
-    landSpots.forEach(function (s) { landScore += landness(sample(s[0], s[1])); });
-    landScore /= landSpots.length;
-
-    var textureMode = !(oceanScore < 0.25 && landScore > 0.5);
-
-    var n = QUALITY === 'low' ? 5200 : (QUALITY === 'high' ? 12000 : 8200);
-    var spacing = Math.sqrt(4 * Math.PI / n);
-    var ga = Math.PI * (3 - Math.sqrt(5));
-
-    var pos = new Float32Array(n * 3);
-    var size = new Float32Array(n);
-    var col = new Float32Array(n * 3);
-    var alpha = new Float32Array(n);
-
-    for (var i = 0; i < n; i++) {
-      var y = 1 - (i + 0.5) * 2 / n;
-      var rr = Math.sqrt(1 - y * y);
-      var th = ga * i;
-      var px = Math.cos(th) * rr;
-      var pz = Math.sin(th) * rr;
-
-      var lat = Math.asin(y) / DEG;
-      var theta = Math.atan2(pz, -px);
-      if (theta < 0) theta += TAU;
-      var lon = theta / DEG - 180;
-
-      var c = sample(lat, lon);
-      var land = textureMode ? 1 : landness(c);
-      var lum = (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) / 255;
-
-      pos[i * 3] = px * 1.002;
-      pos[i * 3 + 1] = y * 1.002;
-      pos[i * 3 + 2] = pz * 1.002;
-
-      if (textureMode) {
-        size[i] = spacing * 0.55;
-        col[i * 3] = lerp(c[0] / 255, 0.0, 0.35);
-        col[i * 3 + 1] = lerp(c[1] / 255, 0.478, 0.35);
-        col[i * 3 + 2] = lerp(c[2] / 255, 0.549, 0.35);
-        alpha[i] = 0.95;
-      } else if (land > 0.5) {
-        var t = clamp((lum - 0.2) / 0.6, 0, 1);
-        size[i] = spacing * 0.68;
-        col[i * 3] = lerp(0.0, 0.10, t);
-        col[i * 3 + 1] = lerp(0.40, 0.60, t);
-        col[i * 3 + 2] = lerp(0.47, 0.66, t);
-        alpha[i] = 0.95;
-      } else {
-        size[i] = spacing * 0.34;
-        col[i * 3] = 0.45;
-        col[i * 3 + 1] = 0.74;
-        col[i * 3 + 2] = 0.80;
-        alpha[i] = 0.30;
-      }
-    }
-
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
-    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
-
-    dots = new THREE.Points(geo, dotsMat);
-    dots.renderOrder = 2;
-    dots.frustumCulled = false;
-    spin.add(dots);
-
-    send('log', { textureMode: textureMode, oceanScore: oceanScore, landScore: landScore });
-  }
-
   var home = targetFor(INDONESIA.lat, INDONESIA.lon);
   var view = { a: home.a + 1.9, b: 0.35, zoom: 2.6 };
   var anim = null;
@@ -378,8 +330,13 @@ const String _app = r'''
   var velB = 0;
   var lastInteraction = performance.now();
 
-  function updatePx() {
-    dotsMat.uniforms.uPx.value = canvas.height / (2 * Math.tan(camera.fov * DEG / 2));
+  function sizeOverlay(w, h) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    overlay.width = Math.round(w * dpr);
+    overlay.height = Math.round(h * dpr);
+    overlay.style.width = w + 'px';
+    overlay.style.height = h + 'px';
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function resize() {
@@ -387,11 +344,11 @@ const String _app = r'''
     var h = stage.clientHeight || window.innerHeight;
     if (!w || !h) return;
     renderer.setSize(w, h);
+    sizeOverlay(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     var half = Math.tan(camera.fov * DEG / 2);
     fit = (R * 1.08) / (half * Math.min(camera.aspect, 1));
-    updatePx();
   }
 
   function setQuality(level) {
@@ -420,117 +377,13 @@ const String _app = r'''
     velB = 0;
   }
 
-  function drawMarker(cv, img, color) {
-    var s = cv.width;
-    var c = s / 2;
-    var g = cv.getContext('2d');
-    g.clearRect(0, 0, s, s);
-
-    g.save();
-    g.shadowColor = 'rgba(0,0,0,0.38)';
-    g.shadowBlur = s * 0.06;
-    g.shadowOffsetY = s * 0.02;
-    g.beginPath();
-    g.arc(c, c, s * 0.40, 0, TAU);
-    g.fillStyle = '#ffffff';
-    g.fill();
-    g.restore();
-
-    g.beginPath();
-    g.arc(c, c, s * 0.40, 0, TAU);
-    g.fillStyle = color;
-    g.fill();
-
-    g.beginPath();
-    g.arc(c, c, s * 0.34, 0, TAU);
-    g.fillStyle = '#ffffff';
-    g.fill();
-
-    g.save();
-    g.beginPath();
-    g.arc(c, c, s * 0.305, 0, TAU);
-    g.clip();
-
-    if (img && img.width) {
-      var sc = Math.max((s * 0.61) / img.width, (s * 0.61) / img.height);
-      var dw = img.width * sc;
-      var dh = img.height * sc;
-      g.drawImage(img, c - dw / 2, c - dh / 2, dw, dh);
-    } else {
-      var grad = g.createLinearGradient(0, 0, s, s);
-      grad.addColorStop(0, color);
-      grad.addColorStop(1, '#ffffff');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, s, s);
-    }
-
-    g.restore();
-  }
-
-  var dotTextures = {};
-
-  function dotTexture(color) {
-    if (dotTextures[color]) return dotTextures[color];
-
-    var cv = document.createElement('canvas');
-    cv.width = 64;
-    cv.height = 64;
-    var g = cv.getContext('2d');
-
-    g.shadowColor = 'rgba(0,0,0,0.3)';
-    g.shadowBlur = 4;
-    g.beginPath();
-    g.arc(32, 32, 24, 0, TAU);
-    g.fillStyle = '#ffffff';
-    g.fill();
-    g.shadowBlur = 0;
-    g.beginPath();
-    g.arc(32, 32, 18, 0, TAU);
-    g.fillStyle = color;
-    g.fill();
-
-    var tex = new THREE.CanvasTexture(cv);
-    dotTextures[color] = tex;
-    return tex;
-  }
-
-  var ringCanvas = document.createElement('canvas');
-  ringCanvas.width = 128;
-  ringCanvas.height = 128;
-  (function () {
-    var g = ringCanvas.getContext('2d');
-    g.beginPath();
-    g.arc(64, 64, 56, 0, TAU);
-    g.lineWidth = 6;
-    g.strokeStyle = '#ffffff';
-    g.stroke();
-  })();
-  var ringMat = new THREE.SpriteMaterial({
-    map: new THREE.CanvasTexture(ringCanvas),
-    color: 0x007a8c,
-    transparent: true,
-    depthWrite: false
-  });
-  var ringSprite = new THREE.Sprite(ringMat);
-  ringSprite.renderOrder = 11;
-  ringSprite.visible = false;
-  spin.add(ringSprite);
-
   var pins = {};
   var order = [];
-  var byPriority = [];
   var edges = [];
   var selectedId = null;
 
   function disposePin(p) {
-    spin.remove(p.photo);
-    spin.remove(p.dot);
-    spin.remove(p.stem);
-    p.photoMat.map.dispose();
-    p.photoMat.dispose();
-    p.dotMat.dispose();
-    p.stemMat.dispose();
-    p.stemGeo.dispose();
+    if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
   }
 
   function clearEdges() {
@@ -547,44 +400,17 @@ const String _app = r'''
     order.forEach(disposePin);
     pins = {};
     order = [];
-    byPriority = [];
-    ringSprite.visible = false;
   }
 
   function makePin(item, index, now) {
+    var el = document.createElement('div');
+    el.className = 'pin';
+    el.style.setProperty('--c', item.color);
+    el.style.zIndex = String(100 + Math.round((item.rating || 0) * 10));
+    el.innerHTML = '<div class="ring"><div class="in"><div class="ph"><img alt="" decoding="async"></div></div></div>';
+    pinsLayer.appendChild(el);
+
     var normal = ll(item.lat, item.lng, 1).normalize();
-    var anchor = normal.clone().multiplyScalar(ANCHOR);
-
-    var cv = document.createElement('canvas');
-    cv.width = 256;
-    cv.height = 256;
-    drawMarker(cv, null, item.color);
-
-    var photoTex = new THREE.CanvasTexture(cv);
-    var photoMat = new THREE.SpriteMaterial({ map: photoTex, transparent: true, depthWrite: false });
-    var photo = new THREE.Sprite(photoMat);
-    photo.position.copy(anchor);
-    photo.renderOrder = 10;
-    photo.scale.set(0.0001, 0.0001, 1);
-
-    var dotMat = new THREE.SpriteMaterial({ map: dotTexture(item.color), transparent: true, depthWrite: false });
-    var dot = new THREE.Sprite(dotMat);
-    dot.position.copy(normal.clone().multiplyScalar(1.012));
-    dot.renderOrder = 9;
-    dot.scale.set(0.0001, 0.0001, 1);
-
-    var stemGeo = new THREE.BufferGeometry().setFromPoints([
-      normal.clone().multiplyScalar(1.008),
-      anchor
-    ]);
-    var stemMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
-    var stem = new THREE.Line(stemGeo, stemMat);
-    stem.renderOrder = 7;
-    stem.frustumCulled = false;
-
-    spin.add(stem);
-    spin.add(dot);
-    spin.add(photo);
 
     return {
       id: item.id,
@@ -593,30 +419,38 @@ const String _app = r'''
       color: item.color,
       rating: item.rating || 0,
       normal: normal,
-      anchor: anchor,
-      photo: photo,
-      photoMat: photoMat,
-      photoTex: photoTex,
-      canvas: cv,
-      dot: dot,
-      dotMat: dotMat,
-      stem: stem,
-      stemMat: stemMat,
-      stemGeo: stemGeo,
+      surface: normal.clone().multiplyScalar(1.003),
+      el: el,
+      img: el.querySelector('img'),
       visible: true,
-      want: false,
-      photoK: 0,
-      birthK: 0,
-      vis: 0.16,
-      selK: 0,
+      show: false,
+      wasShown: false,
+      hidden: true,
+      sel: false,
+      k: 0,
+      facing: 0,
       sx: 0,
       sy: 0,
-      facing: 0,
-      hitR: 0,
-      dist: 5,
-      wpp: 0.001,
+      tx: 0,
+      ty: 0,
+      ox: 0,
+      oy: 0,
+      px: 0,
+      py: 0,
+      seed: index * 2.39996,
       birth: now + 700 + index * 90
     };
+  }
+
+  function refreshSelection() {
+    order.forEach(function (p) {
+      var on = p.id === selectedId;
+      if (on !== p.sel) {
+        p.sel = on;
+        p.el.classList.toggle('sel', on);
+        p.el.style.zIndex = on ? '1000' : String(100 + Math.round(p.rating * 10));
+      }
+    });
   }
 
   function addEdge(a, b, ang) {
@@ -714,25 +548,28 @@ const String _app = r'''
     var p = pins[id];
     if (!p) return;
     var t = targetFor(p.lat, p.lng);
-    flyTo(t.a, t.b - 0.12, Math.min(view.zoom, ZOOM.close + 0.2), 900);
+    flyTo(t.a, t.b - 0.1, Math.min(view.zoom, ZOOM.close + 0.2), 900);
   }
 
   function pickPin(x, y) {
+    var r = (SIZE * uiScale) / 2 + 6;
     var best = null;
-    var bestD = 1e9;
+    var bestScore = 1e9;
 
     for (var i = 0; i < order.length; i++) {
       var p = order[i];
-      if (!p.visible || p.facing < 0.15 || p.birthK < 0.5) continue;
+      if (!p.show || p.k < 0.5) continue;
 
-      var r = Math.max(p.hitR, 14 * uiScale) + 6;
-      var dx = x - p.sx;
-      var dy = y - p.sy;
-      var d = Math.sqrt(dx * dx + dy * dy);
+      var dm = Math.sqrt((x - p.px) * (x - p.px) + (y - p.py) * (y - p.py));
+      var dp = Math.sqrt((x - p.sx) * (x - p.sx) + (y - p.sy) * (y - p.sy));
+      var score = 1e9;
 
-      if (d < r && d < bestD) {
+      if (dm < r) score = dm;
+      else if (dp < 14 * uiScale) score = dp + 40;
+
+      if (score < bestScore) {
         best = p;
-        bestD = d;
+        bestScore = score;
       }
     }
 
@@ -745,10 +582,12 @@ const String _app = r'''
 
     if (id) {
       selectedId = id;
+      refreshSelection();
       focusPin(id);
       send('pin', { id: id });
     } else if (selectedId) {
       selectedId = null;
+      refreshSelection();
       send('deselect');
     }
   }
@@ -837,117 +676,218 @@ const String _app = r'''
   canvas.addEventListener('pointerup', function (e) { endPointer(e, false); });
   canvas.addEventListener('pointercancel', function (e) { endPointer(e, true); });
 
+  function drawOverlay(now) {
+    var W = stage.clientWidth || 1;
+    var H = stage.clientHeight || 1;
+    var i;
+    var p;
+    var a;
+
+    octx.clearRect(0, 0, W, H);
+    octx.lineCap = 'round';
+
+    for (i = 0; i < order.length; i++) {
+      p = order[i];
+      if (!p.visible) continue;
+      a = p.k * smooth(0.1, 0.32, p.facing);
+      if (a < 0.02) continue;
+
+      octx.globalAlpha = a * 0.95;
+      octx.beginPath();
+      octx.moveTo(p.px, p.py);
+      octx.lineTo(p.sx, p.sy);
+      octx.strokeStyle = '#ffffff';
+      octx.lineWidth = (p.sel ? 5 : 4) * uiScale;
+      octx.stroke();
+      octx.strokeStyle = p.color;
+      octx.lineWidth = (p.sel ? 2.6 : 2) * uiScale;
+      octx.stroke();
+    }
+
+    for (i = 0; i < order.length; i++) {
+      p = order[i];
+      var face = smooth(0.1, 0.32, p.facing);
+
+      if (p.visible) {
+        a = p.k * face;
+        if (a < 0.02) continue;
+
+        octx.globalAlpha = a;
+        octx.beginPath();
+        octx.arc(p.sx, p.sy, 6 * uiScale, 0, TAU);
+        octx.fillStyle = '#ffffff';
+        octx.fill();
+        octx.beginPath();
+        octx.arc(p.sx, p.sy, 4 * uiScale, 0, TAU);
+        octx.fillStyle = p.color;
+        octx.fill();
+      } else {
+        if (face < 0.05 || now < p.birth) continue;
+        if (p.sx < 0 || p.sx > W || p.sy < 0 || p.sy > H) continue;
+
+        octx.globalAlpha = 0.4 * face;
+        octx.beginPath();
+        octx.arc(p.sx, p.sy, 3 * uiScale, 0, TAU);
+        octx.fillStyle = '#5b7f86';
+        octx.fill();
+      }
+    }
+
+    octx.globalAlpha = 1;
+  }
+
   function layoutMarkers(now, dt) {
     var W = stage.clientWidth || 1;
     var H = stage.clientHeight || 1;
-    var wppBase = 2 * Math.tan(camera.fov * DEG / 2) / H;
+    var size = SIZE * uiScale;
+    var r = size / 2;
+    var minD = size + GAP * uiScale;
+    var stem = STEM * uiScale;
+    var edgeM = r + 6;
+    var follow = 1 - Math.pow(0.0008, dt);
+    var keep = Math.pow(0.965, dt * 60);
 
+    camera.updateMatrixWorld(true);
     scene.updateMatrixWorld(true);
 
+    var list = [];
     var i;
+    var j;
     var p;
 
     for (i = 0; i < order.length; i++) {
       p = order[i];
-      tmpV.copy(p.anchor).applyMatrix4(spin.matrixWorld);
+
+      tmpV.copy(p.surface).applyMatrix4(spin.matrixWorld);
       tmpN.copy(p.normal).transformDirection(spin.matrixWorld);
-      tmpC.copy(camera.position).sub(tmpV);
-      p.dist = tmpC.length();
-      tmpC.normalize();
+      tmpC.copy(camera.position).sub(tmpV).normalize();
       p.facing = tmpN.dot(tmpC);
       tmpP.copy(tmpV).project(camera);
       p.sx = (tmpP.x * 0.5 + 0.5) * W;
       p.sy = (-tmpP.y * 0.5 + 0.5) * H;
-      p.wpp = wppBase * p.dist;
+
+      var inView = p.sx > -r && p.sx < W + r && p.sy > -r && p.sy < H + r;
+      p.show = p.visible && now >= p.birth && p.facing > 0.12 && inView;
+
+      if (p.show) {
+        if (!p.wasShown) {
+          p.ox = 0;
+          p.oy = 0;
+        }
+        p.tx = p.sx;
+        p.ty = p.sy - (r + stem);
+        list.push(p);
+      } else {
+        p.ox = 0;
+        p.oy = 0;
+      }
+
+      p.wasShown = p.show;
     }
 
-    var placed = [];
+    var n = list.length;
 
-    function place(q) {
-      q.want = false;
-      if (!q.visible || q.facing < 0.18) return;
+    for (i = 0; i < n; i++) {
+      list[i].ox *= keep;
+      list[i].oy *= keep;
+    }
 
-      var isSel = q.id === selectedId;
-      var rad = ((isSel ? SEL_PX : PHOTO_PX) * uiScale) / 2;
-      var ok = true;
+    for (var it = 0; it < 6; it++) {
+      for (i = 0; i < n; i++) {
+        var a = list[i];
 
-      if (!isSel) {
-        for (var k = 0; k < placed.length; k++) {
-          var o = placed[k];
-          var dx = q.sx - o.x;
-          var dy = q.sy - o.y;
-          if (Math.sqrt(dx * dx + dy * dy) < rad + o.r + GAP_PX * uiScale) {
-            ok = false;
-            break;
+        for (j = i + 1; j < n; j++) {
+          var b = list[j];
+          var dx = (a.tx + a.ox) - (b.tx + b.ox);
+          var dy = (a.ty + a.oy) - (b.ty + b.oy);
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d >= minD) continue;
+
+          var ux;
+          var uy;
+
+          if (d < 0.01) {
+            var ang = a.seed - b.seed;
+            ux = Math.cos(ang);
+            uy = Math.sin(ang);
+            d = 0;
+          } else {
+            ux = dx / d;
+            uy = dy / d;
           }
+
+          var push = minD - d;
+          var wa = a.id === selectedId ? 0 : 1;
+          var wb = b.id === selectedId ? 0 : 1;
+          var tot = wa + wb;
+          if (tot === 0) continue;
+
+          a.ox += ux * push * wa / tot;
+          a.oy += uy * push * wa / tot;
+          b.ox -= ux * push * wb / tot;
+          b.oy -= uy * push * wb / tot;
         }
       }
 
-      if (ok) {
-        q.want = true;
-        placed.push({ x: q.sx, y: q.sy, r: rad });
+      for (i = 0; i < n; i++) {
+        p = list[i];
+        p.ox = clamp(p.tx + p.ox, edgeM, W - edgeM) - p.tx;
+        p.oy = clamp(p.ty + p.oy, edgeM, H - edgeM) - p.ty;
       }
     }
 
-    var sel = selectedId ? pins[selectedId] : null;
-    if (sel) place(sel);
-
-    for (i = 0; i < byPriority.length; i++) {
-      if (byPriority[i] !== sel) place(byPriority[i]);
+    for (i = 0; i < n; i++) {
+      p = list[i];
+      p.px = p.tx + p.ox;
+      p.py = p.ty + p.oy;
     }
-
-    var follow = 1 - Math.pow(0.0008, dt);
 
     for (i = 0; i < order.length; i++) {
       p = order[i];
 
-      p.birthK += ((now >= p.birth ? 1 : 0) - p.birthK) * follow;
-      p.photoK += ((p.want ? 1 : 0) - p.photoK) * follow;
-      p.vis += ((p.visible ? 1 : 0.16) - p.vis) * follow;
-      p.selK += ((p.id === selectedId ? 1 : 0) - p.selK) * follow;
+      p.k += ((p.show ? 1 : 0) - p.k) * follow;
 
-      var face = smooth(0.08, 0.3, p.facing);
-      var photoPx = lerp(PHOTO_PX, SEL_PX, p.selK) * uiScale * p.photoK * p.birthK;
-      var dotPx = DOT_PX * uiScale * p.birthK * (1 - 0.35 * p.photoK) * (p.visible ? 1 : 0.7);
+      var op = p.k * smooth(0.1, 0.32, p.facing);
 
-      p.photo.scale.set(photoPx * p.wpp + 0.00001, photoPx * p.wpp + 0.00001, 1);
-      p.photoMat.opacity = face * p.vis * clamp(p.photoK * 1.4, 0, 1);
+      if (op < 0.01) {
+        if (!p.hidden) {
+          p.el.style.visibility = 'hidden';
+          p.el.style.opacity = '0';
+          p.hidden = true;
+        }
+        continue;
+      }
 
-      p.dot.scale.set(dotPx * p.wpp + 0.00001, dotPx * p.wpp + 0.00001, 1);
-      p.dotMat.opacity = face * (p.visible ? 1 : 0.35);
+      if (p.hidden) {
+        p.el.style.visibility = 'visible';
+        p.hidden = false;
+      }
 
-      p.stemMat.opacity = face * p.vis * p.photoK * 0.7;
-      p.hitR = Math.max(photoPx, dotPx) / 2;
+      var sc = 0.6 + 0.4 * Math.min(p.k, 1);
+
+      p.el.style.transform =
+        'translate3d(' + p.px.toFixed(1) + 'px,' + p.py.toFixed(1) + 'px,0) scale(' + sc.toFixed(3) + ')';
+      p.el.style.opacity = op.toFixed(3);
     }
 
-    if (sel && sel.photoK > 0.05) {
-      var ph = (now / 1700) % 1;
-      var rs = SEL_PX * uiScale * (1.12 + 0.5 * ph) * sel.wpp;
-      ringSprite.visible = true;
-      ringSprite.position.copy(sel.anchor);
-      ringSprite.scale.set(rs, rs, 1);
-      ringMat.color.set(sel.color);
-      ringMat.opacity = (1 - ph) * 0.7 * smooth(0.08, 0.3, sel.facing);
-    } else {
-      ringSprite.visible = false;
-    }
-
-    var selColor = sel ? sel.color : null;
+    var sel = selectedId ? pins[selectedId] : null;
 
     for (i = 0; i < edges.length; i++) {
       var e = edges[i];
       var both = e.a.visible && e.b.visible && linesOn;
       var hot = !!sel && (e.a === sel || e.b === sel);
-      var target = both ? (hot ? 0.9 : 0.3) : 0;
+      var target = both ? (hot ? 0.85 : 0.22) : 0;
 
       e.alpha += (target - e.alpha) * follow;
       e.mat.uniforms.uAlpha.value = e.alpha;
       e.mat.uniforms.uTime.value = now / 1000;
       e.mat.uniforms.uFlow.value = hot ? 1 : 0.35;
 
-      if (hot) e.mat.uniforms.uColor.value.set(selColor);
+      if (hot) e.mat.uniforms.uColor.value.set(sel.color);
       else e.mat.uniforms.uColor.value.set(0x007a8c);
     }
+
+    drawOverlay(now);
   }
 
   var raf = 0;
@@ -969,7 +909,7 @@ const String _app = r'''
         velA *= decay;
         velB *= decay;
       } else if (autoRotate && selectedId === null && now - lastInteraction > 3200) {
-        view.a += 0.06 * dt;
+        view.a += 0.035 * dt;
       }
     }
 
@@ -1000,10 +940,12 @@ const String _app = r'''
   window.ulin = {
     setUiScale: function (value) {
       uiScale = clamp(value, 0.7, 1.6);
+      setSizeVar();
     },
 
     setPins: function (list) {
       clearPins();
+      selectedId = null;
       var now = performance.now();
 
       list.forEach(function (item, index) {
@@ -1012,7 +954,6 @@ const String _app = r'''
         order.push(pin);
       });
 
-      byPriority = order.slice().sort(function (x, y) { return y.rating - x.rating; });
       buildEdges();
     },
 
@@ -1024,28 +965,28 @@ const String _app = r'''
       if (selectedId && pins[selectedId] && !pins[selectedId].visible) {
         selectedId = null;
       }
+
+      refreshSelection();
     },
 
     setImage: function (id, dataUrl) {
       var pin = pins[id];
       if (!pin) return;
 
-      var im = new Image();
-      im.onload = function () {
-        if (pins[id] !== pin) return;
-        drawMarker(pin.canvas, im, pin.color);
-        pin.photoTex.needsUpdate = true;
-      };
-      im.src = dataUrl;
+      var img = pin.img;
+      img.onload = function () { img.classList.add('ok'); };
+      img.src = dataUrl;
     },
 
     select: function (id) {
       selectedId = (id && pins[id]) ? id : null;
+      refreshSelection();
       if (selectedId) focusPin(selectedId);
     },
 
     reset: function () {
       selectedId = null;
+      refreshSelection();
       var t = targetFor(INDONESIA.lat, INDONESIA.lon);
       flyTo(t.a, t.b, ZOOM.rest, 1100);
     },
@@ -1078,30 +1019,27 @@ const String _app = r'''
     setQuality: setQuality
   };
 
-  var earth = new Image();
+  var loader = new THREE.TextureLoader();
 
-  earth.onload = function () {
-    try {
-      buildDots(earth);
-    } catch (err) {
-      send('error', { message: 'The globe texture could not be processed.' });
-      return;
+  loader.load(
+    EARTH_URL,
+    function (texture) {
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      globeMat.uniforms.map.value = texture;
+
+      setQuality(QUALITY);
+      applyView();
+      renderer.render(scene, camera);
+
+      ready = true;
+      send('ready');
+      start();
+    },
+    undefined,
+    function () {
+      send('error', { message: 'The globe texture could not be loaded.' });
     }
-
-    setQuality(QUALITY);
-    applyView();
-    renderer.render(scene, camera);
-
-    ready = true;
-    send('ready');
-    start();
-  };
-
-  earth.onerror = function () {
-    send('error', { message: 'The globe texture could not be loaded.' });
-  };
-
-  earth.src = EARTH_URL;
+  );
 
   window.addEventListener('resize', resize);
 })();

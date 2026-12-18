@@ -37,7 +37,7 @@ Future<String?> _thumbnail(String source) async {
           )
         : AssetImage(source);
 
-    final provider = ResizeImage(base, width: 112);
+    final provider = ResizeImage(base, width: 144);
     final completer = Completer<ui.Image>();
     final stream = provider.resolve(ImageConfiguration.empty);
     late ImageStreamListener listener;
